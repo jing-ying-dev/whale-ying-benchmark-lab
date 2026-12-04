@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WhaleYing Candidate Evidence Slice</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <p class="eyebrow">WhaleYing Benchmark Lab</p>
+      <h1>Single-URL Candidate Evidence Slice</h1>
+      <p>Enter an English research question and one public HTTP/HTTPS URL to retrieve relevant source paragraphs.</p>
+    </header>
+
+    <aside class="warning" aria-labelledby="scope-title">
+      <h2 id="scope-title">Candidate evidence — verify before use</h2>
+      <p>This local M0 prototype does not yet provide fixed-IP SSRF protection or complete provenance. Use trusted URLs only, avoid sensitive network environments, and verify every excerpt against its source.</p>
+      <p>BM25 scores are not shown because the existing retrieval interface returns ranking order only.</p>
+    </aside>
+
+    <section class="panel" aria-labelledby="input-title">
+      <h2 id="input-title">Research input</h2>
+      <form id="research-form">
+        <label for="question">English research question</label>
+        <textarea id="question" name="question" maxlength="2000" rows="4" placeholder="How can cities reduce urban heat?" required></textarea>
+
+        <label for="submitted-url">Source URL</label>
+        <input id="submitted-url" name="submitted_url" type="url" maxlength="8192" placeholder="https://example.org/article" required>
+
+        <button id="submit-button" type="submit">Fetch and retrieve evidence</button>
+      </form>
+    </section>
+
+    <section class="panel status-panel" aria-labelledby="status-title" aria-live="polite">
+      <h2 id="status-title">Fetch status</h2>
+      <p id="status-value" class="status-value">Not started</p>
+      <dl id="status-details" class="metadata"></dl>
+      <p id="validation-message" class="error-message"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="results-title">
+      <div class="section-heading">
+        <h2 id="results-title">Ranked evidence</h2>
+        <span id="result-count">0 items</span>
+      </div>
+      <p id="empty-results" class="empty-state">Up to 10 matching paragraphs will appear here.</p>
+      <div id="evidence-list" class="evidence-list"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="markdown-title">
+      <h2 id="markdown-title">Export Markdown Evidence Slice</h2>
+      <p>Select the paragraphs to include. The local service will render only the current selection in the independent slice format.</p>
+      <button id="copy-button" type="button" disabled>Generate and copy selected evidence</button>
+      <p id="copy-message" class="copy-message" aria-live="polite"></p>
+      <label id="markdown-fallback-label" for="markdown-fallback" hidden>Clipboard access failed. Copy the complete Markdown below.</label>
+      <textarea id="markdown-fallback" class="markdown-fallback" rows="18" readonly hidden></textarea>
+    </section>
+  </main>
+</body>
+</html>
