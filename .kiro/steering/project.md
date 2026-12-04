@@ -60,7 +60,7 @@ WhaleYing Benchmark Lab 是一个独立新建的跨模型评测框架，核心�
 | 许可证 | Apache License 2.0（GitHub API 已核实） |
 | 建立时间 | 2026-11-24（GitHub created_at；最新提交 `8f171cc`「docs: add project steering guidelines」） |
 
-> ⚠️ 本地 clone 于 `D:\Projects\whale-ying-benchmark-lab`（git，remote origin = GitHub，branch `main`，HEAD `8f171cc` 与远端一致）；`code_version` 以本机 `git log` 为准。
+> `code_version` 以当前仓库 Git 历史为准，不在 steering 中固定本地 clone 路径或 HEAD。
 
 ### 成果归属原则
 
