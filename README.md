@@ -117,9 +117,10 @@ Raw run traces are under `results/`.
 
 This lab is the **data & evaluation** home. The shipping plugins live in separate repos:
 
-- Memory system plugin: *(link TBD)*
+- Memory system plugin: **`whale-ying-memory`** — v0 skeleton (4-table ingest, fold, CJK-bigram BM25,
+  extraction gate with decision record, spec checks C1–C4); public URL pending.
 - Web-retrieval plugin (API-based, fill-card + mechanical retrieval): **`whale-ying-web-retrieval`** — v0 skeleton
-  (arXiv / Crossref / Semantic Scholar, mechanical ranking, SSRF guard, spec checks C5–C7); public URL pending.
+  (arXiv / Crossref / Semantic Scholar, mechanical ranking, SSRF guard, spec checks C5–C8); public URL pending.
 
 > **Scope note:** this repository intentionally contains **no application code**.
 > It is a benchmark lab: data, scripts, results, and trace. Applications are linked,
