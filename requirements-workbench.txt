@@ -1,5 +1,0 @@
-# Evidence Workbench M0 runtime dependencies
-httpx==0.28.1
-httpcore==1.0.9
-trafilatura==2.4.0
-rank-bm25==0.2.2
