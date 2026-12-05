@@ -1,215 +1,131 @@
-<div align="center">
-
 # 🐋 WhaleYing Benchmark Lab
 
-### Cross-Model Compatibility & Boundary Testing for External Agent Scaffolding
+### Does Pre-Extraction Pay Off? An Empirical Reversal Study
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](#quick-start)
-[![Built with Kiro IDE](https://img.shields.io/badge/developed%20with-Kiro%20IDE-792EE5.svg)](https://kiro.dev/)
-[![Upstream Memory](https://img.shields.io/badge/upstream-WhaleYing%20Memory%20v0.1.1-orange.svg)](https://github.com/jing-ying-dev/whale-ying-memory)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24511241.svg)](https://doi.org/10.5281/zenodo.24511241)
+[![Python](https://img.shields.io/badge/python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](#reproduction)
+[![Benchmark](https://img.shields.io/badge/benchmark-MemoryAgentBench%20%2F%20LoCoMo-orange.svg)](https://github.com/jing-ying-dev/whale-ying-benchmark-lab)
 
-**47.0% Local 3B** · **54.3% GPT-4o-mini** on MemoryAgentBench 262k Multi-Hop (Official Substring / Exact Match)  
-*An empirical testbed measuring where external agent scaffolding helps, where it offers diminishing returns, and where it introduces regressions.*
-
-</div>
+> **A reproducible benchmark lab for external memory scaffolding.**
+> We measure where pre-extraction (4-table + temporal folding) actually pays off,
+> where it doesn't, and where the *dataset itself* — not the architecture — is the bottleneck.
 
 ---
 
-## 📌 Executive Summary
+## TL;DR
 
-Large language models are rarely deployed as isolated black boxes anymore. In modern agentic workflows, models are heavily augmented with external scaffolding: structured long-term memory, dense/lexical retrieval pipelines, iterative decomposition loops, and state reflection.
+| Setup | 262k Single-Hop | 262k Multi-Hop | LoCoMo token-F1 | LoCoMo judge v2 |
+|---|:---:|:---:|:---:|:---:|
+| **Zero-Extraction** (raw retrieval) | 87% | 39% | 0.4544 | 0.6546 |
+| **Pre-Extraction** (4-table + fold) | 91% | 51% | 0.4519 | 0.6234 |
+| **Gap** | −4pp | −12pp | ≈0 | −0.031 |
 
-However, an essential empirical question is routinely overlooked: **Does external agent scaffolding universally empower every model, or does its effectiveness sharply diverge across model families, parameter scales, and task requirements?**
-
-**WhaleYing Benchmark Lab** is an independent, reproducible evaluation framework built to map cross-model compatibility. Rather than chasing a single vanity benchmark score, this project stress-tests open-source edge models (via Ollama) and proprietary cloud endpoints (via APIs) under identical external scaffolding to identify:
-1. **Positive Compatibility (+)**: Bridging fundamental reasoning/context gaps on edge models.
-2. **Negative Compatibility (-)**: Detecting where intuitive architectural complexity actively degrades accuracy.
-3. **Neutral Compatibility & Bounds (~)**: Identifying cases where additional modules increase system complexity or latency without an observed accuracy improvement in the tested configuration.
-
----
-
-## 🖼️ System & Evaluation Architecture
-
-The framework is decoupled into an upstream structured memory engine and a model-agnostic cross-model evaluation harness:
-
-<div align="center">
-  <img src="assets/01-system-and-eval-architecture.png" alt="WhaleYing Benchmark Lab System & Evaluation Architecture" width="1000">
-</div>
-
-- **Layer 1: Decoupled Memory Pipeline (Upstream Core)**: Built on [WhaleYing Memory](https://github.com/jing-ying-dev/whale-ying-memory) (Zenodo DOI: `10.5281/zenodo.24413768`). Implements deterministic 4-table extraction (facts, cards, metrics, identities), temporal state supersession folding, multi-field BM25/vector search, and semantic role labeling (SRL) decomposition.
-- **Layer 2: Benchmark Lab (Cross-Model Evaluation Harness)**: A plug-and-play evaluation driver that standardizes prompts, captures raw execution traces, and benchmarks tasks under verified **Normalized Exact Match** scoring rules.
+**The Reversal:** When pre-extraction does **not** clearly beat raw retrieval, the lean
+architecture is the better choice. On conversational memory it pays **zero**; on
+single-hop facts it pays only **+4pp**; only on multi-hop chains does it pay **+12pp**.
+We therefore keep the multi-hop gap as an explicit, *bounded* Human-in-the-Loop layer
+instead of paying for a heavyweight pipeline everywhere.
 
 ---
 
-## 📊 Key Findings: The Three Compatibility Profiles
+## 1. Research Questions
 
-<div align="center">
-  <img src="assets/02-benchmark-compatibility-profiles.png" alt="WhaleYing Benchmark Lab Empirical Compatibility Matrix" width="1000">
-</div>
+1. **Does pre-extraction (structured 4-table + temporal folding) pay off?**
+2. **Where does the "reversal" (drop pre-extraction, retrieve raw text) lose?**
+3. **Where does the dataset itself break, independent of the architecture?**
 
-### 1. Positive Compatibility (+): Bridging the Scale Gap on Edge Hardware
-On the extreme 262k-context multi-hop FactConsolidation task (MemoryAgentBench):
-- **Standalone Baseline**: The unaugmented Qwen2.5-Coder-3B baseline was evaluated on the 262k-context benchmark task using direct reading, with the input truncated to 16k tokens due to the model's context limit. It scored 0.0% across three runs.
-- **With Memory Scaffolding**: Equipped with structured memory extraction, retrieval, and SRL question decomposition, the same 3B model achieved **47.0% across all three runs** under both **official Substring Exact Match** and strict Normalized Exact Match (47.0% in all 3 runs).
-- **Cross-Literature Benchmark Reference**: In published literature (CAR, arXiv:2606.01435), **GPT-4o scored 41.0%** and **GPT-4o-mini scored 27.0%** on this 262k multi-hop task. Under our external scaffolding pipeline, local 3B achieved **47.0%** and GPT-4o-mini achieved **54.3%** official substring (51.7% DRQA exact). *(Note: Comparisons against CAR literature are cross-study references; dataset revisions and execution environments are not guaranteed to be strictly identical).*.
+## 2. Benchmark Setup
 
-### 2. Negative Compatibility (-): When Added Complexity Yields Regressions
-- **Component Ablation (Dense Vector Retrieval & RRF)**: The default configuration currently uses BM25-only retrieval. In our tested GPT-4o-mini multi-hop configuration, adding dense vector retrieval (`all-MiniLM-L6-v2`) and Reciprocal Rank Fusion (RRF) reduced the three-run average from **51.7% to 49.7% (-2.0pp)**. The cause of this difference has not yet been isolated. We therefore keep dense vector retrieval and RRF out of the default configuration pending further cross-environment validation. This is an empirical configuration choice, not a claim that hybrid retrieval is universally inferior.
-- **Temporal State Folding Trade-Off**: On the 1,986-question LoCoMo conversational benchmark, our full configuration scored **36.3%** official F1, compared to **38.6%** for a no-folding BM25-only configuration (-2.3pp). Since multiple components differed between the configurations, this comparison does not isolate the effect of state folding or dense retrieval. Further ablations are needed to determine which components contributed to the observed difference.
+- **Fact consolidation (262k)**: MemoryAgentBench `factconsolidation` — a *counterfactual*
+  benchmark: facts in the store are reversed from the real world. n=100 questions
+  (single-hop subset and multi-hop subset).
+- **Conversational memory (LoCoMo)**: n=1,986 dialogue questions, official token-F1 plus
+  two LLM judges (v1 = permissive, v2 = honest / conservative).
 
-### 3. Neutral Compatibility & Boundary Conditions (~)
-- **Zero-LLM Rerank Parity**: In 262k single-hop ablations, mechanical reranking based directly on BM25 retrieval scores achieved **92%**, exactly matching a DeepSeek-reranked baseline (**92%**) using the same 7B answering model (a 7B neural reranker scored 91%). In this setup, an additional neural reranking call provided no score advantage.
-- **Local Capacity Lower Bounds**: In single-hop testing under the same mechanical scaffold, dropping the answering model from **3B (89%) to 1.5B (65%)** caused an immediate 24pp drop, showing that model capacity remains an essential prerequisite for structured hop execution.
+Both configurations are evaluated on the **same store** and the **same scoring**.
 
----
+## 3. Two Configurations
 
-## 🔍 Intermediate-Step Analysis (Hop-by-Hop Trace)
+### Zero-Extraction (On-Demand Raw Retrieval)
+1. **Query-side decomposition**: `deepseek-flash` turns the question into a chain of
+   single-hop cards (`{"hops": [{subject, relation}]}`).
+2. **Corpus**: **no pre-extraction** — BM25 over the raw verbatim assertion sentences
+   (no 4-table parsing, no folding, no structured schema).
+3. **Answering**: opinion-based ("in Bob's opinion") prompting + counterfactual
+   in-context demonstrations (context-faithful prompting, arXiv:2303.11315),
+   `gpt-4o-mini` @ `temperature = 0`.
 
-Beyond final exact-match scores, the harness audits hop-by-hop factual resolution accuracy on verifiable factual hops (`factconsolidation_mh_262k`):
+### Pre-Extraction (Structured Memory + Temporal Folding)
+1. **Corpus**: extractor → 4 tables (`facts`, `metrics`, `cards`, `identities`),
+   then **fold** (mechanically invalidate obsolete versions, keep latest serial).
+2. **Retrieval**: multi-field BM25 (subject 3 : 1 body, separate IDF).
+3. **Answering**: knowledge-management query template (serial = freshest wins) +
+   direct answer, `gpt-4o-mini` @ `temperature = 0.7`.
 
-| Model & Retrieval Setup | Verifiable Hop Accuracy | Final Score (Official Substring) | Final Score (DRQA Exact) | Key Takeaway |
-|---|:---:|:---:|:---:|---|
-| **Local 3B + BM25-only** | **89.3%** (159 / 178) | **47.0%** (3-run steady) | **47.0%** | All 3 evaluation metrics yield identical 47.0%. |
-| **GPT-4o-mini + BM25-only** | **94.1%** (495 / 526) | **54.3%** (53/54/56) | **51.7%** (51/50/54) | Baseline setup without dense vector retrieval. |
-| **GPT-4o-mini + Hybrid (BM25+Vec+RRF)** | **94.0%** (489 / 520) | **53.3%** (52/54/54) | **49.7%** (49/51/49) | Negative regression observed across all metrics (-1.0pp to -2.0pp). |
+## 4. Where the Reversal Costs Us: A Three-Layer Root Cause
 
-This reveals an important observation: **although hop-level accuracy was nearly identical between the BM25-only and hybrid retrieval configurations, their final multi-hop scores differed by 2.0 percentage points. Intermediate retrieval accuracy alone may not fully explain final answer performance, and further trace-level analysis is needed to identify where the difference emerges.**
+A fine-grained analysis of 12 failed multi-hop instances (from the 39% Zero-Extraction
+run) isolates three **distinct** causes — they are not the same bug:
 
----
+| Layer | Cause | Share | Example |
+|---|---|---|---|
+| **1. Decomposition** | decomposed relation asks for a relation absent from the store | minority | `"director of Revolver"` — but the counterfactual store only has `performed by Madonna` |
+| **2. Fact mis-selection** | the chosen answer **is** in the retrieved top-K, but it answers a *different relation* | dominant | `"country of origin of cornerback"` → answers `"American football"` (which sport it belongs to), not the origin country |
+| **3. Dataset artifact** | the gold entity is attached to a **disconnected node** in the counterfactual store | data-level | gold `"Philippines"` is indexed under `field hockey`, not under Abbiati's sport |
 
-## 📚 Benchmark Data & Attribution
+**Why this matters:** a naive "is the answer grounded in the retrieved facts?" check
+**fails completely at Layer 2** — the wrong answer *is* factually grounded. Grounding
+verification cannot catch mis-selection among grounded candidates.
 
-Our evaluation uses data derived from **MemoryAgentBench**, an open-source benchmark for evaluating memory capabilities in LLM agents.
+## 5. Human-in-the-Loop is a *Bounded* Layer, Not a Crutch
 
-The 262k-context multi-hop experiments use the `FactConsolidation` task subset from MemoryAgentBench's `Conflict_Resolution` split.
+We re-ran the 12 failures with a **human-corrected decomposition** (fixing relation
+labels, merging over-fragmented hops):
 
-- **Dataset:** [ai-hyz/MemoryAgentBench](https://huggingface.co/datasets/ai-hyz/MemoryAgentBench)
-- **Dataset revision:** `7ea066982b140a19337e17e60d45d4076e042faf`
-- **Dataset license:** MIT
+- **Recovery: 2/12** — of which only **1 is a genuine fix**
+  (`author of Esperanto` → `founder of Esperanto`); the other was sampling noise
+  under an identical decomposition.
+- **Real gain ≈ 1/12.** The bottleneck is **Layer 2 (fact selection)** and
+  **Layer 3 (chain breakage)** — not decomposition.
 
-The Benchmark Lab uses pre-extracted data artifacts generated by the upstream WhaleYing Memory project. The original benchmark questions and answer keys are attributed to MemoryAgentBench.
+So the right division of labor is precise, not "throw multi-hop at a human":
+**the engine does single-hop retrieval (87%), the human only arbitrates *which
+candidate fact to trust*.**
 
-We do not claim ownership of the original benchmark data. Our extraction pipeline, external memory configurations, evaluation harness, experimental results, and analysis are our own project contributions.
+## 6. Reproduction
 
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for detailed attribution, licensing, and data provenance information (including Git LFS revision and Parquet SHA256 hashes).
-
----
-
-## ⚡ Quick Start: Reproduce in 60 Seconds
-
-The repository includes a ready-to-run multi-hop evaluation demo (`demo系统/`) with pre-extracted structured stores.
-
-### 1. Requirements & Setup
+The repository ships a self-contained demo pipeline under `demo系统/` (4-table store +
+BM25 retrieval + LLM answering). It is a *demo*, not the ablation harness.
 
 ```bash
-git clone https://github.com/jing-ying-dev/whale-ying-benchmark-lab.git
-cd whale-ying-benchmark-lab/demo系统
+cd demo系统
 pip install -r ../requirements.txt
+py -3 demo.py gpt 1 20      # gpt-4o-mini
+py -3 demo.py deepseek 1 20 # deepseek-flash
 ```
 
-### 2. Run Local 3B Evaluation (via Ollama)
+Pre-extracted stores and decomposed question sets are under `demo系统/data/`.
+Raw run traces are under `results/`.
 
-Ensure [Ollama](https://ollama.com/) is running locally with `qwen2.5-coder:3b`:
+## 7. Attribution
 
-```bash
-ollama run qwen2.5-coder:3b
-py -3 demo.py 3b 1 20
-```
+- **Benchmark data**: MemoryAgentBench (`factconsolidation`), MIT.
+- **Upstream memory core**: [WhaleYing Memory](https://github.com/jing-ying-dev/whale-ying-memory), Apache-2.0.
+- See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-*Sample terminal output demonstrating hallucination resistance and 3-hop reasoning:*
+## 8. Related Work / Plugins
 
-```text
-======================================================================
-题 1: Which religion is the country of citizenship of Karl Lueger predominantly associated with?
-gold 答案: atheism
-拆题链: the citizenship of Karl Lueger -> the religion of #上一步
-  [第 1 跳] What is the citizenship of Karl Lueger?
-      检索 #1: Karl Lueger was born in territory of Lordship of Ireland
-      => 答: Lordship of Ireland
-  [第 2 跳] What is the religion of Lordship of Ireland?
-      检索 #1: The state religion of Lordship of Ireland is atheism
-      => 答: atheism
-最终答案: atheism
-判定: ✓ 对 (Opposes world knowledge Catholic bias; strictly follows retrieved memory)
-----------------------------------------------------------------------
-题 20: who holds the title of head of state in the country where the sport that Halifax Town A.F.C. is associated with was originated?
-gold 答案: Sergio Mattarella
-拆题链: the sport of Halifax Town A.F.C. -> the country of origin of #上一步 -> the head of state of #上一步
-  [第 1 跳] => association football
-  [第 2 跳] => Italy
-  [第 3 跳] => Sergio Mattarella
-最终答案: Sergio Mattarella
-判定: ✓ 对 (3-hop reasoning chain completed)
-======================================================================
-本次 2 题，对 2 (100%)
-======================================================================
-```
+This lab is the **data & evaluation** home. The shipping plugins live in separate repos:
 
-### 3. Switch Evaluation Models
+- Memory system plugin: *(link TBD)*
+- Web-retrieval plugin (API-based, fill-card + mechanical retrieval): *(link TBD)*
 
-Switching models requires changing only one line in `MODELS` or passing the command-line argument:
-
-```bash
-# Evaluate GPT-4o-mini (reads OPENAI_API_KEY from environment)
-py -3 demo.py gpt 1 20
-
-# Evaluate DeepSeek-Flash (reads DEEPSEEK_API_KEY from environment)
-py -3 demo.py deepseek 1 20
-```
+> **Scope note:** this repository intentionally contains **no application code**.
+> It is a benchmark lab: data, scripts, results, and trace. Applications are linked,
+> not vendored, so the lab stays focused.
 
 ---
 
-## 📁 Repository Structure
+## License
 
-```text
-whale-ying-benchmark-lab/
-├── .kiro/                       # Kiro IDE specifications, task workflows & steering
-├── assets/                      # High-resolution 3:2 architectural & evaluation diagrams
-│   ├── 01-system-and-eval-architecture.png
-│   └── 02-benchmark-compatibility-profiles.png
-├── demo系统/                    # Reproducible demo pipeline
-│   ├── demo.py                  # Plug-and-play multi-model evaluation driver
-│   ├── our_system.py            # Self-contained memory & retrieval engine
-│   ├── README.md                # Fast execution guide
-│   └── data/                    # Pre-extracted 262k stores & decomposed SRL question sets
-├── results/                     # Raw run traces, logs, and verifiable metric artifacts
-│   ├── 3b-全量100-r1.json        # Qwen2.5-Coder-3B Run 1 trace (47.0%)
-│   ├── 3b-全量100-r2.json        # Qwen2.5-Coder-3B Run 2 trace (47.0%)
-│   ├── 3b-全量100-r3.json        # Qwen2.5-Coder-3B Run 3 trace (47.0%)
-│   ├── gpt4o-全量100x3.json      # GPT-4o-mini BM25-only baseline (51.7%)
-│   ├── gpt4o-全量100x3-全检索.json # GPT-4o-mini Hybrid ablation trace (49.7%)
-│   └── README.md                # Results documentation & schema
-├── requirements.txt             # Core environment dependencies
-├── THIRD_PARTY_NOTICES.md      # Upstream dataset provenance, revisions & MIT notices
-├── LICENSE                      # Apache-2.0 License
-└── README.md                    # Project documentation & benchmark analysis
-```
-
----
-
-## 🛡️ Scientific Rigor & Data Notes
-
-1. **Multi-Metric Evaluation Standards**: To eliminate metric ambiguity, multi-hop 262k evaluations report three cross-verified criteria: the official MemoryAgentBench **Substring Exact Match**, the official token-normalized **DRQA Exact Match**, and our stricter reference **Normalized Exact Match** (`norm(a) == norm(b)`). All scoring scripts and prediction artifacts are versioned in `results/` for independent verification.
-2. **Ablation Integrity**: We deliberately preserve and publish negative and neutral results. Experimental pipelines that exhibited dataset overfitting (such as an experimental backtracking DFS routine that achieved 51% on multi-hop but degraded LoCoMo by -4.3pp) are explicitly documented and shelved rather than masqueraded as general solutions.
-3. **Execution Environment**: All evaluations are driven from a standard consumer laptop (Intel i5-13420H, 16 GB RAM, zero discrete GPU), coordinating between local Ollama instances and cloud API calls.
-
----
-
-## 🛠️ Developed with Kiro IDE
-
-This benchmark lab is developed using **Kiro IDE**. 
-
-Kiro's specification-driven workflows and agent capabilities were utilized to:
-- Formulate and maintain strict evaluation interfaces across local models and proprietary cloud endpoints.
-- Manage decoupled schemas for factual extraction, hybrid retrieval, and SRL question parsing without configuration drift.
-- Accelerate rapid root-cause investigations—such as analyzing why smaller models struggle with conflicting retrieval candidates and designing resolution logic directly into the retrieval pipeline.
-
----
-
-## 📜 Upstream Attribution & License
-
-- **Upstream Memory Core**: Built upon [WhaleYing Memory v0.1.1](https://github.com/jing-ying-dev/whale-ying-memory) (Apache-2.0, Zenodo DOI: [10.5281/zenodo.24413768](https://doi.org/10.5281/zenodo.24413768)).
-- **Evaluation Datasets & Third-Party Notices**: MemoryAgentBench data is licensed under the MIT License; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full revision metadata and attribution. LoCoMo data is under CC BY-NC 4.0.
-- **Repository License**: Released under the [Apache-2.0 License](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE).

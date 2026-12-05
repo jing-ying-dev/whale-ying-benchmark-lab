@@ -450,14 +450,6 @@ def _direct_answer(agent, message, final_rows, chain=None):
             return (_mech_answer(final_rows[0]), 0, 0)
         return ("", 0, 0)
 
-    try:
-        from utils.templates import get_template
-        from utils.eval_data_utils import format_chat
-        system_message = get_template(agent.sub_dataset, "system", agent.agent_name)
-        format_message = format_chat(message=ask, system_message=system_message)
-    except ImportError:
-        system_message = "You are a helpful assistant that can read the context and memorize it for future retrieval."
-        format_message = None
     mem_lines = []
     if chain:
         mem_lines.append("Resolved intermediate steps (sub-question -> answer):")
@@ -467,7 +459,14 @@ def _direct_answer(agent, message, final_rows, chain=None):
                   for i, r in enumerate(final_rows)]
     memory_string = "\n".join(mem_lines)
     ask = (memory_string + "\n" + message) if memory_string else message
-    if format_message is None:
+
+    try:
+        from utils.templates import get_template
+        from utils.eval_data_utils import format_chat
+        system_message = get_template(agent.sub_dataset, "system", agent.agent_name)
+        format_message = format_chat(message=ask, system_message=system_message)
+    except ImportError:
+        system_message = "You are a helpful assistant that can read the context and memorize it for future retrieval."
         format_message = [
             {"role": "system", "content": system_message},
             {"role": "user", "content": ask}
