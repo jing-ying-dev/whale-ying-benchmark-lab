@@ -118,7 +118,8 @@ Raw run traces are under `results/`.
 This lab is the **data & evaluation** home. The shipping plugins live in separate repos:
 
 - Memory system plugin: *(link TBD)*
-- Web-retrieval plugin (API-based, fill-card + mechanical retrieval): *(link TBD)*
+- Web-retrieval plugin (API-based, fill-card + mechanical retrieval): **`whale-ying-web-retrieval`** — v0 skeleton
+  (arXiv / Crossref / Semantic Scholar, mechanical ranking, SSRF guard, spec checks C5–C7); public URL pending.
 
 > **Scope note:** this repository intentionally contains **no application code**.
 > It is a benchmark lab: data, scripts, results, and trace. Applications are linked,
