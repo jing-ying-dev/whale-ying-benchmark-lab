@@ -4,7 +4,7 @@ our_system —— 我们的记忆系统（抽取器）接入 MemoryAgentBench �
 
 1. memorize：把 benchmark 喂来的 chunk **攒起来**，第一次 query 时**并发**交给抽取器 extract()
    （chunk 独立、可并行；改前是逐段串行）。
-2. query：折叠取最新（_fold_latest），BM25+向量+RRF 混合检索，再 **LLM 重排**（RankGPT 式
+2. query：折叠去重（_fold_latest：只去逐字重复、不按版本删行），BM25+向量+RRF 混合检索，再 **LLM 重排**（RankGPT 式
    listwise，照 sunnweiwei/RankGPT 的 permutation_pipeline），拼进 prompt 交给 gpt-4o-mini 作答。
 3. 不夹带：不做翻译 / 兜底 / 重排之外的重排。
 
@@ -66,15 +66,44 @@ def _item_key(row, table):
     return None
 
 
+def _row_sig(row):
+    """内容指纹：**同内容才算重复**（判真/判新不在这里做，放在检索与作答侧）。
+
+    ⚠️ 取法与插件 `whale_memory.model.text_of()` **必须一致** —— 两个入口对「什么算同一行」
+    的定义一旦分叉，同一份库就会给不同答案（`tmp\test_fold_p2.py` 用同一份 fixture 交叉验）。
+    """
+    t = row.get("table")
+    if t == "facts":
+        body = str(row.get("等式") or "")
+    elif t == "metrics":
+        body = "%s = %s" % (row.get("指标名", ""), row.get("值", ""))
+    elif t == "cards":
+        body = "%s | %s" % (row.get("action", ""), row.get("result", ""))
+    elif t == "identities":
+        body = str(row.get("完整原文写法") or row.get("名称") or "")
+    else:  # raw 及其他
+        body = str(row.get("verbatim") or row.get("text") or "")
+    return (t, body)
+
+
 def _fold_latest(rows):
-    """折叠取最新（supersession current + 排除 discarded，照 our_integration.py）。"""
+    """折叠 = **只去逐字重复**，不按版本/时间删行（P2，2026-12-06 养鱼人拍）。
+
+    为什么不再「留最新」：旧策略在这个事实冲突语料上系统性删掉真值 ——
+    折叠后金标在库 90/100，不折叠 100/100，而覆盖@10 两者都是 15
+    ⇒ 删行零收益、白丢 10% 金标（流水 1205-25 / 1206-4 / 1206-5）。
+    做法与 VersionRAG（arXiv 2510.08109）/ bitemporal 一致：**版本留在库里**，
+    判真、判新放到检索与作答侧。
+    逐字重复只留 `_version` 最新的那份；同键多值不删，只标 `conflict=True`。
+    """
     deleted_objs = set()
     for r in rows:
         if r.get("table") == "deleted":
             obj = r.get("object")
             if obj:
                 deleted_objs.add(str(obj).lower())
-    latest = {}
+    picked = {}
+    order = []
     for r in rows:
         t = r.get("table")
         if t == "deleted":
@@ -83,20 +112,32 @@ def _fold_latest(rows):
             txt = json.dumps(r, ensure_ascii=False, default=str).lower()
             if any(obj in txt for obj in deleted_objs):
                 continue
+        sig = _row_sig(r)
+        old = picked.get(sig)
+        if old is None:
+            picked[sig] = r
+            order.append(sig)
+        elif (r.get("_version") or 0) >= (old.get("_version") or 0):
+            picked[sig] = r
+    out = [picked[s] for s in order]
+
+    # 同键多值：不删，只标冲突（下游据此知道「这条有争议」，别当成唯一真值）
+    values = {}
+    for r in out:
         k = r.get("_item_key")
-        if t not in ("metrics", "facts") or k is None:
-            latest["row_%d" % id(r)] = r
-            continue
-        if r.get("invalidated_at") is not None:
-            continue
-        v = r.get("_version") or 0
-        if k not in latest or v >= (latest[k].get("_version") or 0):
-            latest[k] = r
-    return list(latest.values())
+        if r.get("table") in ("facts", "metrics") and k:
+            values.setdefault(k, set()).add(_row_sig(r))
+    for i, r in enumerate(out):
+        k = r.get("_item_key")
+        if r.get("table") in ("facts", "metrics") and k and len(values.get(k, ())) > 1:
+            out[i] = dict(r, conflict=True)
+    return out
 
 
 def _append_entities(agent, entities):
-    """把一批抽取结果（四表行）按 bi-temporal/supersession 规则追加进 agent.rows。"""
+    """把一批抽取结果（四表行）及原文 fallback 追加进 agent.rows。"""
+    if not isinstance(entities, dict):
+        entities = {}
     for table in ("metrics", "facts", "cards", "identities"):
         for row in entities.get(table, []):
             if not isinstance(row, dict):
@@ -117,23 +158,66 @@ def _append_entities(agent, entities):
                         old["valid_to"] = vf
             agent.rows.append({"table": table, **row})
 
+    for row in (entities.get("raw") or []):
+        if not isinstance(row, dict):
+            continue
+        new_ver = len(agent.rows)
+        row["_item_key"] = row.get("_item_key") or row.get("source_chunk_id")
+        row["_version"] = new_ver
+        row["valid_to"] = None
+        row["invalidated_at"] = None
+        agent.rows.append({**row, "table": "raw"})
+
+def _fallback_entities(context_id, seq, text):
+    """一片抽取失败 / 抽回空时的兜底：**原文进 raw 表**（`#1`）。
+
+    ⚠️ `抽取位置: 0` 是必须的：`model.span_of` 只有拿到字符偏移才给 `level=char`，
+    否则 `is_quotable` 恒 False —— 兜底行就变成「能检索、不可引用」，引用链断在这里。
+    兜底行的 verbatim 就是**整片原文**，所以偏移恒为 0（`text[0:len(text)] == text`）。
+    四个调用点（异常 / 空结果 / future 异常 / 结果缺失）共用这一个函数，
+    以前是同一段 dict 抄 4 遍，改一处容易漏三处。
+    """
+    return {
+        "raw": [{
+            "verbatim": text,
+            "text": text,
+            "source_chunk_id": "ctx%d_c%d" % (context_id or 0, seq or 0),
+            "抽取位置": 0,
+            "valid_from": None,
+        }]
+    }
+
 
 def _extract_one(agent, context_id, seq, text):
-    """抽一段 chunk，返回 (entities, dt)。异常吞掉返回空 entities，不打断整批。"""
+    """抽一段 chunk，返回 (entities, dt)；异常或空结果时按原文 fallback。"""
     chunk = {"source_chunk_id": "ctx%d_c%d" % (context_id or 0, seq),
              "text": text, "time_ref": ""}
+    fallback = _fallback_entities(context_id, seq, text)
     t0 = time.time()
     try:
         result = agent.ex.extract(chunk, agent.schema, rules=agent.rules)
         entities = (result or {}).get("entities", {})
+        if not isinstance(entities, dict):
+            entities = {}
+        has_rows = False
+        for table in ("metrics", "facts", "cards", "identities"):
+            rows = entities.get(table) or []
+            if (isinstance(rows, (list, tuple))
+                    and any(isinstance(row, dict) for row in rows)):
+                has_rows = True
+                break
+        if not has_rows:
+            entities = fallback
+            print("[our_system] 第 %d 片 chunk 抽取失败（结果为空），已按原文入库" %
+                  (seq + 1), file=sys.stderr)
     except Exception as e:  # noqa: BLE001
-        print("[our_system] extract failed: %s" % e, file=sys.stderr)
-        entities = {}
+        print("[our_system] 第 %d 片 chunk 抽取失败，已按原文入库: %s" %
+              (seq + 1, e), file=sys.stderr)
+        entities = fallback
     return entities, time.time() - t0
 
-
 def _extract_pending(agent):
-    """把攒下的 chunk 并发抽完，按**原顺序**合并进 agent.rows（保 _version 的 serial 语义）。"""
+    """把攒下的 chunk 并发抽完，按原顺序合并进 agent.rows（保 _version 的 serial 语义）。"""
     chunks = agent._pending_chunks
     agent._pending_chunks = []
     if not chunks:
@@ -147,17 +231,41 @@ def _extract_pending(agent):
             try:
                 results[i] = fut.result()
             except Exception as e:  # noqa: BLE001
-                print("[our_system] extract thread failed: %s" % e, file=sys.stderr)
+                c = chunks[i]
+                results[i] = (_fallback_entities(c.get("context_id"), c.get("seq"), c["text"]), 0.0)
+                print("[our_system] 第 %d 片 chunk 抽取失败，已按原文入库: %s" %
+                      (c["seq"] + 1, e), file=sys.stderr)
     for i, (c, r) in enumerate(zip(chunks, results)):
         if r is None:
-            continue
-        entities, dt = r
+            entities = _fallback_entities(c.get("context_id"), c.get("seq"), c["text"])
+            dt = 0.0
+            print("[our_system] 第 %d 片 chunk 抽取失败，已按原文入库" %
+                  (c["seq"] + 1), file=sys.stderr)
+        else:
+            entities, dt = r
+
+        is_fallback = isinstance(entities, dict) and bool(entities.get("raw"))
+        if not is_fallback:
+            has_rows = False
+            if isinstance(entities, dict):
+                for table in ("metrics", "facts", "cards", "identities"):
+                    rows = entities.get(table) or []
+                    if (isinstance(rows, (list, tuple))
+                            and any(isinstance(row, dict) for row in rows)):
+                        has_rows = True
+                        break
+            if not has_rows:
+                entities = _fallback_entities(c.get("context_id"), c.get("seq"), c["text"])
+                is_fallback = True
+                print("[our_system] 第 %d 片 chunk 抽取失败（结果为空），已按原文入库" %
+                      (c["seq"] + 1), file=sys.stderr)
+
         agent._extract_time += dt
         agent._n_chunks += 1
         _append_entities(agent, entities)
-        print("[our_system] chunk %d extract %.1fs (累计 %.0fs)" %
-              (c["seq"] + 1, dt, agent._extract_time), file=sys.stderr)
-
+        if not is_fallback:
+            print("[our_system] chunk %d extract %.1fs (累计 %.0fs)" %
+                  (c["seq"] + 1, dt, agent._extract_time), file=sys.stderr)
 
 def initialize_our_agent(agent, agent_config=None):
     config = agent_config or {}
@@ -187,8 +295,10 @@ def initialize_our_agent(agent, agent_config=None):
 
 # ---------------- 检索：多字段 BM25（subject 3:1 body）+ 向量 + RRF ----------------
 # 依据 ADR-079（ruflo）：json 字段名污染 + bi-encoder 小语料噪声 是「噪声事实顶替」两个元凶；
-# subject 短字段单独建 IDF 才救回信号。tokenizer 只留 a-z0-9_-/.、长度≥3、去停用词。
+# subject 短字段单独建 IDF 才救回信号。tokenizer：ASCII 只留 a-z0-9_-/.、长度≥3、去停用词；
+# **CJK 走 bigram**（`#6`：只留 ASCII 时中文整段被切空，BM25 对中文语料整体失效）。
 _TOKEN_RE = re.compile(r"[a-z0-9_\-/.]+")
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
 _STOPWORDS = frozenset({
     "the", "a", "an", "of", "in", "to", "at", "for", "with", "on", "by", "from",
     "is", "was", "are", "were", "be", "been", "and", "or", "that", "this",
@@ -199,14 +309,21 @@ _STOPWORDS = frozenset({
 
 
 def _tokenize(text):
-    """干净分词：只留 a-z0-9_-/.、长度≥3、去停用词（治字段名污染 + 高频词稀释）。"""
-    return [t for t in _TOKEN_RE.findall(str(text or "").lower())
-            if len(t) >= 3 and t not in _STOPWORDS]
-
+    """干净分词：ASCII 只留 a-z0-9_-/.、长度≥3、去停用词（治字段名污染 + 高频词稀释）；
+    CJK 切 bigram（治中文整段被切空 —— `#6`）。bigram 实现抄 `whale_memory/bm25.py`：
+    单字 run 保留该字本身（`range(max(1, len-1))`），不把单字丢掉。"""
+    text = str(text or "").lower()
+    out = [t for t in _TOKEN_RE.findall(text)
+           if len(t) >= 3 and t not in _STOPWORDS]
+    for run in _CJK_RE.findall(text):
+        out.extend(run[i:i + 2] for i in range(max(1, len(run) - 1)))
+    return out
 
 def _subject_body(row):
     """(subject, body)：subject=高信号短字段（3 权），body=长内容（1 权）。"""
     t = row.get("table")
+    if t == "raw":
+        return ("", str(row.get("verbatim") or row.get("text") or ""))
     if t == "facts":
         return (str(row.get("左值指标名") or ""), str(row.get("等式") or ""))
     if t == "metrics":
@@ -214,7 +331,6 @@ def _subject_body(row):
     if t == "cards":
         return (str(row.get("action") or ""), "%s | %s" % (row.get("action", ""), row.get("result", "")))
     return (str(row.get("名称") or row.get("完整原文写法") or ""), "")
-
 
 def _build_retrieval_cache(agent, rows):
     """把检索要用的「BM25 索引 + 整库向量」一次建好缓存；之后每题只算 query 侧。
@@ -286,7 +402,9 @@ def _hybrid_retrieve(agent, message, rows):
     return order
 
 
-# ---------------------------------------------------------------- LLM 重排 + 去重（RankGPT 式 + 同主语留最新）
+# ---------------------------------------------------------------- LLM 重排（RankGPT 式，纯排序）
+# ⚠️ 旧标题写的是「LLM 重排 + 去重（+ 同主语留最新）」：去重已经挪到存储侧折叠（P2），
+#    这里只排序、不选版本（2026-12-06 把标题改齐，别再被旧标题误导）。
 
 def _card_pos(r):
     """抽卡片的原文位置（抽取位置），用于排序（旧→新）。"""
@@ -336,8 +454,11 @@ def _parse_rank(text, num):
 
 
 def _llm_rerank(agent, query, rows):
-    """对 top-K 行做 listwise 重排 + 去重。先按抽取位置升序（旧→新），再让 LLM 排序+留最新。
-    返回重排+去重后的行列表（LLM 给序）。失败则原序。"""
+    """对 top-K 行做 listwise **纯排序**（去重已在存储侧 P2 折叠做完，这里不选版本）。
+    返回重排后的行列表（LLM 给序）。失败则原序。
+
+    ⚠️ 旧版 docstring 写的是「排序+留最新」，但 prompt 早在 1124 就改成「只排序」了
+    —— 代码与注释不一致，2026-12-06 改齐（以代码为准）。"""
     if len(rows) <= 1:
         return list(rows)
     if os.environ.get("OUR_SYSTEM_MECH_RERANK", "").strip() in ("1", "true", "yes"):
@@ -357,7 +478,10 @@ def _llm_rerank(agent, query, rows):
         return list(rows)
 
 
-# ---------------------------------------------------------------- post-retrieval assembly（CAR 式：抽候选 → 确定性选最新）
+# ---------------------------------------------------------------- ⚠️ 已下线（未接线）：旧的「抽候选 → 按 serial 取最新」
+# 1124 已回退成「一步作答」（候选抽取把 produced/developed 谓词搞混，见流水 1117-22）。
+# 保留这两段只为对照实验；**当前调用链不经过它们**（别误以为作答还在按 serial 选版本）。
+# 注意：按 serial 取最新 = 取「插入更晚」的那条，在本语料里恰好是干扰项 —— 这也是 P2 的心结所在。
 
 CANDIDATE_PROMPT = """You are given retrieved items from a knowledge pool. Each item has a FRESHNESS marker (the prefix integer) — higher marker = newer version.
 
@@ -771,7 +895,7 @@ def handle_our_agent(agent, message, memorizing, query_id=None, context_id=None)
         order = _hybrid_retrieve(agent, retrieval_query, rows)
         k = min(agent.retrieve_num, len(order))
         topk = order[:k]
-        # LLM 重排 + 去重 top-K（先按抽取位置升序，LLM 排序并留最新）
+        # LLM 重排 top-K（纯排序；先把 top-K 按抽取位置升序再交给 LLM，便于它看到上下文顺序）
         topk_rows = [rows[i] for i in topk]
         final_rows = _llm_rerank(agent, retrieval_query, topk_rows)
     retrieval_time = time.time() - start

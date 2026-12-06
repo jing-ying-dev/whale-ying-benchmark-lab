@@ -187,7 +187,7 @@ def main():
         
     rows = json.load(open(store_path, encoding="utf-8"))
     rows = OS._fold_latest(rows)
-    print("Store: %d 条事实 -> Fold 最新状态后: %d 条" % (len(json.load(open(store_path, encoding="utf-8"))), len(rows)))
+    print("Store: %d 条事实 -> 折叠去重后: %d 条（P2：只去逐字重复，不按版本删行）" % (len(json.load(open(store_path, encoding="utf-8"))), len(rows)))
 
     route1_path = data_dir / "route1-100题.json" if (data_dir / "route1-100题.json").exists() else BASE_DIR / "route1-100题.json"
     relset_path = data_dir / "规范关系表-清洗.json" if (data_dir / "规范关系表-清洗.json").exists() else BASE_DIR / "规范关系表-清洗.json"
