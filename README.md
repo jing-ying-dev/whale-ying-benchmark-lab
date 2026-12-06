@@ -14,11 +14,15 @@
 
 ## TL;DR
 
+> ⚠️ **这些数字是 2026-11-2x 那版配置测的**（旧折叠＝按版本留最新、作答模板 `serial = freshest wins`、向量+RRF 默认开）。
+> 2026-12-06 起代码已变三处：**折叠改成 P2**（只去逐字重复、不按版本删行）、**作答回退成一步作答**（`_freshness_pick` 已不在调用链）、
+> **demo 入口走纯 BM25**（`_emb_failed=True`）。⇒ 下表**不能**当作当前代码的结果，待重测；改动说明见 `docs/折叠策略变更-20261206.md`。
+
 | Setup | 262k Single-Hop | 262k Multi-Hop | LoCoMo token-F1 | LoCoMo judge v2 |
 |---|:---:|:---:|:---:|:---:|
 | **Zero-Extraction** (raw retrieval) | 87% | 39% | 0.4544 | 0.6546 |
 | **Pre-Extraction** (4-table + fold) | 91% | 51% | 0.4519 | 0.6234 |
-| **Gap** | −4pp | −12pp | ≈0 | −0.031 |
+| **Gap**（Pre − Zero） | +4pp | +12pp | ≈0 | −0.031 |
 
 **The Reversal:** When pre-extraction does **not** clearly beat raw retrieval, the lean
 architecture is the better choice. On conversational memory it pays **zero**; on
