@@ -15,7 +15,7 @@
 ## TL;DR
 
 > ⚠️ **先把口径看这里**：下表是 2026-11-2x 那版配置（旧折叠＝按版本留最新、向量+RRF 默认开）在 **gpt-4o-mini、且注入了 benchmark query 模板**下测的。
-> 2026-12-07 起有四处变化：**折叠改成 P2**（只去逐字重复）、**作答回退一步作答**、**demo 入口默认纯 BM25**、**模板注入被写成硬前提**（`docs/评测配置与数字-20261207.md` §2）。
+> 2026-12-07 起有四处变化：**折叠改成 P2**（只去逐字重复）、**作答回退一步作答**、**demo 入口默认纯 BM25**、**模板注入被写成硬前提**（`docs/评测配置与数字-20261207.md` §2；仓内入口 `demo.py ... --template`，框架入口已由 `conversation_creator` 注入、别重复套）。
 > 当前最新口径下的复测（P2 折叠 18,110 行、deepseek-chat、注入模板）：**单跳 91/100、多跳 48/100**（gpt-4o 历史三次 51/50/54%）。
 > 没有注入模板的配置**不能用来评价系统**（实测掉到 20–24%），详见 `docs/评测配置与数字-20261207.md`。
 
@@ -130,6 +130,10 @@ This lab is the **data & evaluation** home. The shipping plugins live in separat
 > **Scope note:** this repository intentionally contains **no application code**.
 > It is a benchmark lab: data, scripts, results, and trace. Applications are linked,
 > not vendored, so the lab stays focused.
+
+## Contributors
+
+See [CONTRIBUTORS.md](CONTRIBUTORS.md) — including the **AI collaborator** (DeepSeek), which GitHub's sidebar does not count because it only tracks commit authors.
 
 ---
 

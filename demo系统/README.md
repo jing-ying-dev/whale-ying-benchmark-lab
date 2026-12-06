@@ -27,7 +27,14 @@ py -3 demo.py deepseek 1 20
 
 # 4. 现场动态拆题评测（通过 DeepSeek API 现场生成单跳链）
 py -3 demo.py 3b 1 --live
+
+# 5. 注入 benchmark 的 query 模板（硬前提；不注入 = 裸问题，多跳会掉到 24/100、弃权 52%）
+py -3 demo.py deepseek 1 20 --template --mab C:\path\to\MemoryAgentBench
 ```
+
+> ⚠️ **模板谁套是有分工的**：走 MemoryAgentBench 框架时 `conversation_creator` 已经套过一次，
+> `handle_our_agent` 里**不要**再套；只有 `demo.py` / `tmp\` 这种绕开框架的入口才需要 `--template`。
+> 细节与数字见 `docs/评测配置与数字-20261207.md` §2。测试：`py -3 tests\test_query_template.py`。
 
 ## 切换模型
 

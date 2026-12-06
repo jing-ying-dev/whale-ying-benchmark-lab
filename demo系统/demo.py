@@ -10,6 +10,8 @@
   py -3 demo.py deepseek      # 用 deepseek-flash（DeepSeek API）
   py -3 demo.py 3b 1 20       # 指定题号
   py -3 demo.py 3b --live     # 现场调 DeepSeek 拆题（默认复用已拆好的数据）
+  py -3 demo.py deepseek 1 20 --template --mab <MemoryAgentBench 根目录>
+                              # 注入 benchmark 的 query 模板（硬前提；不注入 = 裸问题，分数掉到地板）
 """
 import io, sys, json, os, re
 from pathlib import Path
@@ -101,10 +103,14 @@ def steps_to_hops(steps):
 def single_hop_card(agent, query, rows, card_text, hop_no, total):
     order = OS._hybrid_retrieve(agent, query, rows)
     topk_rows = [rows[i] for i in order[:agent.retrieve_num]]
-    message = ("QUESTION CARD (the multi-hop question decomposed into a chain of single-hop questions; "
-               "「{上一步答案}」 means the previous step's answer fills this blank):\n%s\n\n"
-               "Now Answer the Question (step %d of %d): %s\nAnswer:"
-               % (card_text, hop_no, total, query))
+    if getattr(agent, "query_template", ""):
+        # 与 benchmark 同口径：模板 + 纯问题（`docs/评测配置与数字-20261207.md` §2）
+        message = OS.apply_query_template(agent, query)
+    else:
+        message = ("QUESTION CARD (the multi-hop question decomposed into a chain of single-hop questions; "
+                   "「{上一步答案}」 means the previous step's answer fills this blank):\n%s\n\n"
+                   "Now Answer the Question (step %d of %d): %s\nAnswer:"
+                   % (card_text, hop_no, total, query))
     ans, _, _ = OS._direct_answer(agent, message, topk_rows)
     return (ans or "").strip(), topk_rows
 
@@ -169,6 +175,13 @@ def main():
     model_name = args[0] if args and args[0] in MODELS else "3b"
     rest = args[1:]
     live = "--live" in rest
+    use_tpl = "--template" in rest
+    mab_home = os.environ.get("MAB_HOME", "")
+    if "--mab" in rest:
+        i = rest.index("--mab")
+        if i + 1 < len(rest) and not rest[i + 1].startswith("--"):
+            mab_home = rest[i + 1]
+        rest = rest[:i] + rest[i + 2:]
     qids = [int(a) for a in rest if a.isdigit()]
     if not qids:
         qids = [1, 20]          # 默认跑 1 和 20 两道经典题
@@ -196,6 +209,15 @@ def main():
     relset = set(json.load(open(relset_path, encoding="utf-8")))
 
     agent = make_agent(model_name)
+    if use_tpl:
+        agent.query_template = OS.load_query_template(
+            agent.sub_dataset, agent.agent_name, mab_home)
+        if agent.query_template:
+            print("query 模板：已加载 %d 字（来源 MemoryAgentBench utils.templates）"
+                  % len(agent.query_template))
+        else:
+            print("query 模板：✗ 没取到 —— 检查 --mab / MAB_HOME 是否指向 MemoryAgentBench 根目录；"
+                  "本次按裸问题跑（分数不可当口径）")
     n_right = 0
     for qid in qids:
         e = route1.get(str(qid)) or route1.get(qid)

@@ -13,17 +13,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
-BENCH = Path(r"C:\Users\28163\聚合测试\l1test\MemoryAgentBench")
+BENCH = Path(os.environ.get("MAB_HOME", r"C:\path\to\MemoryAgentBench"))
 
 
 def arrow_path() -> Path:
     """在 benchmark 的 HF 缓存里找 Conflict_Resolution 分片（hash 目录名会变，不写死）。"""
     hits = sorted((BENCH / ".hf_cache").rglob("memory_agent_bench-Conflict_Resolution.arrow"))
     if not hits:
-        raise SystemExit("找不到 Conflict_Resolution.arrow（先跑一次 benchmark 让它下载）")
+        raise SystemExit("找不到 Conflict_Resolution.arrow（设 MAB_HOME 指向 MemoryAgentBench 根目录，先跑一次 benchmark 让它下载）")
     return hits[-1]
 
 

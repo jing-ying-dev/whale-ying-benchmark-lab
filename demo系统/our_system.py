@@ -86,8 +86,22 @@ def _row_sig(row):
     return (t, body)
 
 
+def _mentions(blob, obj):
+    """`deleted` 的 object 是不是**作为一个词**出现在这一行里（与插件同一口径）。
+
+    ⚠️ 旧写法是裸子串：`object="a"` 会命中几乎所有 card（M3 复审 2026-12-07 第 1 条；
+    插件侧 `whale_memory/fold.py:_mentions` 已经改过，两个入口对同一份库要给出同一答案）。
+    ASCII 走词边界；CJK 没有词边界，仍用子串但要求长度 ≥2，避免单字误伤。
+    """
+    if not obj:
+        return False
+    if re.fullmatch(r"[0-9a-z_\-./ ]+", obj):
+        return re.search(r"(?<![0-9a-z_\-./])%s(?![0-9a-z_\-./])" % re.escape(obj), blob) is not None
+    return len(obj) >= 2 and obj in blob
+
+
 def _fold_latest(rows):
-    """折叠 = **只去逐字重复**，不按版本/时间删行（P2，2026-12-06 养鱼人拍）。
+    """折叠 = **只去逐字重复**，不按版本/时间删行（P2，2026-12-06 维护者拍）。
 
     为什么不再「留最新」：旧策略在这个事实冲突语料上系统性删掉真值 ——
     折叠后金标在库 90/100，不折叠 100/100，而覆盖@10 两者都是 15
@@ -110,7 +124,7 @@ def _fold_latest(rows):
             continue
         if t == "cards" and deleted_objs:
             txt = json.dumps(r, ensure_ascii=False, default=str).lower()
-            if any(obj in txt for obj in deleted_objs):
+            if any(_mentions(txt, obj) for obj in deleted_objs):
                 continue
         sig = _row_sig(r)
         old = picked.get(sig)
@@ -129,8 +143,11 @@ def _fold_latest(rows):
             values.setdefault(k, set()).add(_row_sig(r))
     for i, r in enumerate(out):
         k = r.get("_item_key")
-        if r.get("table") in ("facts", "metrics") and k and len(values.get(k, ())) > 1:
-            out[i] = dict(r, conflict=True)
+        want = bool(r.get("table") in ("facts", "metrics") and k and len(values.get(k, ())) > 1)
+        # ⚠️ 先清零再标（M3 复审第 5 条）：只 `dict(r, conflict=True)` 的话，同一批行折两次
+        # 会把上一次留下的 True 粘住；插件侧 `fold_latest` 已经是「先清零」。
+        if bool(r.get("conflict")) != want:
+            out[i] = dict(r, conflict=want)
     return out
 
 
@@ -267,6 +284,56 @@ def _extract_pending(agent):
             print("[our_system] chunk %d extract %.1fs (累计 %.0fs)" %
                   (c["seq"] + 1, dt, agent._extract_time), file=sys.stderr)
 
+# ---------------- query 模板（benchmark 的硬前提；见 docs/评测配置与数字-20261207.md §2） ----------------
+# ⚠️ **谁套模板是有分工的，两边都套就重复了**：
+#   - 走 MemoryAgentBench 框架时，`conversation_creator.py:184` 已经用
+#     `get_template(sub_dataset, "query", agent_name)` 把模板套好，再把 message 交给 `handle_our_agent`
+#     ⇒ `handle_our_agent` 里**不要**再套；
+#   - `demo.py` / `tmp\` 脚本是**绕过框架**直接调 `_direct_answer` 的，必须自己套。
+#     不套 = 裸问题：多跳实测 24/100、弃权 52%（`docs/评测配置与数字-20261207.md` §3 反例）。
+# 默认不套（与旧行为逐字一致）；显式设 `agent.query_template=<模板串>`，
+# 或设环境变量 `OUR_SYSTEM_QUERY_TEMPLATE=1` 让它自己去取。
+QUERY_TEMPLATE_ENV = "OUR_SYSTEM_QUERY_TEMPLATE"
+
+
+def load_query_template(sub_dataset, agent_name, mab_home=""):
+    """从 MemoryAgentBench 的 `utils.templates` 取 query 模板；取不到返回 `""`（不抛）。
+
+    mab_home：MemoryAgentBench 根目录（也可用环境变量 `MAB_HOME`）；为空就只试已装的 import。
+    """
+    import importlib
+    if mab_home and mab_home not in sys.path:
+        sys.path.insert(0, mab_home)
+    try:
+        mod = importlib.import_module("utils.templates")
+    except Exception:  # noqa: BLE001  没装 / 路径不对，都算「没有」
+        return ""
+    try:
+        return mod.get_template(sub_dataset, "query", agent_name) or ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def apply_query_template(agent, question):
+    """把 query 模板套在问题上。没模板 / 没开启 ⇒ **原样返回问题**（旧行为）。
+
+    开关顺序：`agent.query_template`（显式字符串；`""` ＝ 明确关闭）＞ 环境变量 ＞ 不套。
+    取到的模板会缓存在 agent 上（含「取不到」的 `""`），每题不再重复 import。
+    """
+    tpl = getattr(agent, "query_template", None)
+    if tpl is None:
+        on = os.environ.get(QUERY_TEMPLATE_ENV, "").strip().lower() in ("1", "true", "yes")
+        if not on:
+            return question
+        tpl = load_query_template(getattr(agent, "sub_dataset", "") or "",
+                                  getattr(agent, "agent_name", "") or "",
+                                  os.environ.get("MAB_HOME", ""))
+        agent.query_template = tpl
+    if not tpl:
+        return question
+    return tpl.replace("{question}", question)
+
+
 def initialize_our_agent(agent, agent_config=None):
     config = agent_config or {}
     agent.retrieve_num = config.get("retrieve_num", 10)
@@ -280,6 +347,8 @@ def initialize_our_agent(agent, agent_config=None):
     agent._emb_model = None
     agent._emb_failed = False    # 向量模型加载失败就永久退回 BM25-only
     agent._retr_cache = None     # 检索缓存：BM25 索引 + 整库向量只建一次（治每题全库重编码 ~60s）
+    # query 模板：None=未指定（交给 apply_query_template 按环境变量决定）；""=明确关闭
+    agent.query_template = config.get("query_template")
     # 显式加载 l1test\.env，确保 DEEPSEEK_API_KEY 进环境（抽取器走 DeepSeek）
     try:
         from dotenv import load_dotenv
