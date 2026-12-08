@@ -117,19 +117,20 @@ human arbitrates only *which candidate fact to trust*.**
 
 ## 6. Reproduction
 
-The repository ships a self-contained demo pipeline under `demo系统/` (English entry
-point: [demo/README.md](demo/README.md); 4-table store + BM25 retrieval + LLM answering).
-It is a *demo*, not the ablation harness.
+The repository ships a self-contained demo pipeline (English entry point:
+[demo/README.md](demo/README.md); 4-table store + BM25 retrieval + LLM answering).
+It is a *demo*, not the ablation harness. The pipeline directory itself keeps a Chinese
+name (`demo系统/`, "demo system").
 
 ```bash
-cd demo系统
+cd demo系统                  # pipeline directory (name kept in Chinese)
 pip install -r ../requirements.txt
 py -3 demo.py gpt 1 20      # gpt-4o-mini
 py -3 demo.py deepseek 1 20 # deepseek-flash
 ```
 
-Pre-extracted stores and decomposed question sets are under `demo系统/data/`.
-Raw run traces are under `results/`.
+Pre-extracted stores and decomposed question sets are under the pipeline's `data/`
+directory. Raw run traces are under `results/`.
 
 The LoCoMo v0.2.0 re-measurement and its reproduction commands are documented in
 [Configuration and Numbers](docs/configuration-and-numbers-20261207.md) §7.
