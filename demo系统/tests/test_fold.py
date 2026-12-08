@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """离线单测：lab 侧 `_fold_latest` 的两个对齐（2026-12-07 M3 复审第 1、5 条）。
 
-跑法：py -3 demo系统\\tests\\test_fold.py
+跑法：py -3 demo\\tests\\test_fold.py
 
 为什么要有这条测试：插件与 lab 是**同一份库的两个入口**，折叠口径一旦分叉，
 同一份 store 会给出不同答案，而两边注释都写着「与另一侧一致」—— 注释不能当测试。

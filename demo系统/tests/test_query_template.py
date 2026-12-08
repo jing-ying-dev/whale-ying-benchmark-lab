@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """离线单测：query 模板注入（不联网、不调 LLM）。
 
-跑法：py -3 demo系统\\tests\\test_query_template.py
+跑法：py -3 demo\\tests\\test_query_template.py
 
 为什么要有这条测试：模板是 benchmark 的**硬前提**，而它「谁套」很容易搞错 ——
-框架（conversation_creator）已经套过一次，demo/tmp 入口没有。这两件事以前只写在文档里，
+框架（conversation_creator）已经套过一次，demo系统/tmp 入口没有。这两件事以前只写在文档里，
 2026-12-07 M3 复审指出「仓内入口没法复现 91/48」；这里把两个落点都钉死：
 ① `apply_query_template` 开关语义；② demo 的 `single_hop_card` 在开启时确实走了模板。
 """
