@@ -31,15 +31,23 @@
 
 | Setup | 262k Single-Hop | 262k Multi-Hop | LoCoMo token-F1 | LoCoMo judge v2 |
 |---|:---:|:---:|:---:|:---:|
-| **Zero-Extraction** (raw retrieval) | 77% | 33% | 0.4781 | **0.6732** |
+| **Raw retrieval** (sentence text only; no fields, no fold) | 77% | 33% | 0.4781 | **0.6732** |
 | **Pre-Extraction** (4-table + fold) | **91%** | **48%** | **0.4906** | 0.6576 |
-| **Gap** (Pre − Zero) | +14pp | +15pp | +0.013 | −0.016 |
+| **Gap** (Pre − Raw) | +14pp | +15pp | +0.013 | −0.016 |
+
+> **What "raw" means here (the earlier "Zero-Extraction" label was misleading).** For the
+> 262k task the retriever reads the **extractor's verbatim assertion sentences** — the
+> extractor still runs; what is removed is everything beyond the sentence itself: key
+> fields, relations, `invalidated_at`, and folding. For LoCoMo it really is raw dialogue
+> turns, with no extraction step at all. A chunk-level, extraction-free run on 262k was
+> **not** performed (see `docs/configuration-and-numbers-20261207.md` §5.3). So this arm
+> is *not* "no four tables"; it is "no structured fields and no folding".
 
 > **Judge anchor (please read before comparing with other papers).** The LoCoMo judge
 > column above is **v2**, our own conservative judge. For comparability with published
 > systems we also report **judge v1**, whose prompt is reproduced verbatim from
 > DeferMem (arXiv 2605.22411) Appendix B.4.3 — `gpt-4o-mini` at temperature 0, n=1,986:
-> **0.8751** (zero-extraction) / **0.8711** (pre-extraction). The two rubrics differ by
+> **0.8751** (raw retrieval) / **0.8711** (pre-extraction). The two rubrics differ by
 > ~20 pp on identical answers, which is larger than any architecture difference measured
 > here; both scripts and their exact settings are published in
 > [`docs/judge-config-locomo.md`](docs/judge-config-locomo.md). Quote the judge you used.
@@ -49,8 +57,8 @@ material advantage: token-F1 moves by +0.013 and judge v2 by −0.016. The two m
 disagree in sign, and both deltas lie within sampling noise. Its contribution is
 confined to factual retrieval, where it is large and consistent: +14pp on single-hop
 questions and +15pp on multi-hop chains. The additional cost is therefore justified
-where multi-hop chaining is required; elsewhere a raw-retrieval configuration avoids
-the extractor and its failure-handling fallback entirely.
+where multi-hop chaining is required; elsewhere the raw-retrieval arm avoids the structured
+layer (fields, relations, folding) and its failure-handling cost.
 
 ---
 
@@ -74,12 +82,14 @@ and the **same answer prompt**; only the ingestion form differs.
 
 ## 3. Two Configurations
 
-### Zero-Extraction (On-Demand Raw Retrieval)
+### Raw Retrieval (sentence text only)
 
 1. **Query-side decomposition**: `deepseek-flash` converts the question into a chain of
    single-hop cards (`{"hops": [{subject, relation}]}`).
-2. **Corpus**: no pre-extraction — BM25 over raw verbatim assertion sentences
-   (LoCoMo: raw dialogue turns). No 4-table parsing, no folding, no structured schema.
+2. **Corpus**: for 262k, BM25 over the **extractor's verbatim assertion sentences** — no
+   key fields, no relations, no folding, no structured schema. The extractor still
+   segments the chunks; it is not bypassed. For LoCoMo, raw dialogue turns with no
+   extraction step at all.
 3. **Answering**: the benchmark query template (serial rule: larger serial = newer)
    for 262k, and a session-dated context prompt for LoCoMo; `deepseek-chat`
    (temperature 0.7 for 262k, 0.0 for LoCoMo).
@@ -91,11 +101,11 @@ and the **same answer prompt**; only the ingestion form differs.
    than deleted).
 2. **Retrieval**: multi-field BM25 (subject : body = 3 : 1, separate IDF) for 262k;
    BM25 over the union of `facts` and `cards` for LoCoMo, top-10.
-3. **Answering**: identical to Zero-Extraction for each benchmark.
+3. **Answering**: identical to Raw Retrieval for each benchmark.
 
 ## 4. Where the Reversal Costs Us: A Three-Layer Root Cause
 
-A fine-grained analysis of 12 failed multi-hop instances (from the Zero-Extraction run
+A fine-grained analysis of 12 failed multi-hop instances (from the raw-retrieval run
 of 2026-12-04, 39/100 under the pre-v0.2.0 configuration) isolates three **distinct**
 causes — they are not the same failure:
 

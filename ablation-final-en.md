@@ -6,6 +6,8 @@ In agent memory and retrieval architectures, the prevailing paradigm assumes tha
 
 This study presents a controlled ablation comparing a **Zero-Extraction architecture (On-Demand Raw Retrieval)** against our **Pre-Extraction architecture (Structured Memory with Temporal Folding)** across 262k-token fact consolidation and 1,986-dialogue conversational memory.
 
+> **Terminology (correction, 2026-12-10).** The arm labelled "Zero-Extraction" does **not** skip the extractor on the 262k task. Its rows are the extractor's **verbatim assertion sentences**; what is dropped is the structured layer (key fields, relations, `invalidated_at`) and the folding. Only the LoCoMo arm reads raw dialogue turns, with no extraction step at all. A chunk-level, extraction-free run on 262k was **not** performed. Read the label as "**no structured extraction**", not "no extraction". The same correction applies to the "Zero-Extraction" rows in the tables below.
+
 ### Key Measured Outcomes
 - **262k Single-Hop Fact Retrieval**: Zero-Extraction achieves **87%** vs. Pre-Extraction's **91%** (a marginal delta of **−4pp**).
 - **262k Multi-Hop Reasoning**: Zero-Extraction scores **39%** vs. Pre-Extraction's **51%** (a **−12pp** gap, scaling ~3× relative to single-hop).
@@ -58,7 +60,7 @@ Two guards for readers:
 
 ### Configuration A: Zero-Extraction (On-Demand Raw Retrieval Plugin)
 1. **Query-Side Decomposition**: `deepseek-flash` generates a structured question card (`CARD_SYS` → `{"hops": [{"subject": ..., "relation": ...}]}`) with thinking disabled.
-2. **Corpus Ingestion**: **Zero pre-extraction**. Lexical BM25 indexes verbatim assertion sentences directly from raw context—**no four-table parsing, no state supersession folding, and no structured schema constraints**.
+2. **Corpus Ingestion**: **No structured extraction in the retriever**. Lexical BM25 indexes the extractor's verbatim assertion sentences — the extractor still segments the chunks, but nothing beyond the sentence is kept: **no key fields, no relations, no supersession folding, no structured schema**. (For LoCoMo this arm reads raw dialogue turns, with no extraction step at all.)
 3. **Answer Generation**: Opinion-based ("Bob perspective") prompting augmented with counterfactual in-context demonstrations (context-faithful prompting via arXiv:2303.11315), executed with `gpt-4o-mini` at `temperature = 0`.
 4. **Architectural Profile**: Zero upfront latency and zero ingestion token cost; achieves 87% single-hop and 39% multi-hop accuracy.
 
