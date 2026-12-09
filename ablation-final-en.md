@@ -37,6 +37,21 @@ This study presents a controlled ablation comparing a **Zero-Extraction architec
 
 *Observation: Pre-extraction yields no observable benefit on conversational memory benchmarks, where verbatim lexical context matches or exceeds structured abstraction.*
 
+#### B.1 v0.2.0 re-measurement (2026-12-08, same 1,986 questions)
+
+The table above was measured with an earlier pipeline (keep-latest folding, hybrid BM25 + dense retrieval, `gpt-4o-mini`). Re-running **both pipelines end-to-end** under the current release (verbatim-deduplication folding, BM25-only retrieval, `deepseek-chat`) moves both sides up and leaves the comparison unchanged:
+
+| Metric | Zero-Extraction | Pre-Extraction | Delta (Δ) |
+|---|:---:|:---:|:---:|
+| **Token-F1** | **0.4781** | **0.4906** | **+0.0125** |
+| **LLM-Judge v1** — DeferMem Appendix B.4.3, `gpt-4o-mini` @ 0 | **0.8751** | **0.8711** | **−0.0040** |
+| **LLM-Judge v2** — conservative, ours | **0.6732** | **0.6576** | **−0.0156** |
+
+Two guards for readers:
+
+1. **Both judges are published**, with their exact prompts and a one-command reproduction, in [`docs/judge-config-locomo.md`](docs/judge-config-locomo.md). The two rubrics differ by ~20 pp on *identical* answers — larger than any architectural difference measured here — so a LoCoMo score is meaningless unless it names its judge.
+2. At n = 1,986 the between-architecture differences (0.4–1.6 pp) sit inside sampling noise. The claim here is that pre-extraction does **not help** on conversational memory, not that it hurts.
+
 ---
 
 ## 2. Experimental Configurations
