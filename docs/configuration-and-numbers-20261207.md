@@ -16,7 +16,11 @@ follows. It covers:
 - **Reported figures (v0.2.0 calibration: verbatim-dedup folding, BM25-only retrieval,
   `deepseek-chat`).** 262k single-hop 91/100 and multi-hop 48/100 for pre-extraction;
   77/100 and 33/100 for zero-extraction. LoCoMo (n=1,986): token-F1 0.4906 vs 0.4781;
-  conservative LLM judge 0.6576 vs 0.6732.
+  conservative LLM judge (v2, ours) 0.6576 vs 0.6732; **judge v1 — the DeferMem B.4.3
+  anchor, `gpt-4o-mini` @ 0 — 0.8711 vs 0.8751** on the same answers, ~20 pp apart, so
+  the judge has to be named whenever a LoCoMo number is quoted.
+- **Both judges are published**, with their exact prompts and a one-command reproduction:
+  [judge-config-locomo.md](judge-config-locomo.md).
 - **§5–§7:** how the zero-extraction configuration is archived, the measured results and
   the failure mechanism behind them (superseded-version selection, not retrieval
   failure), and the LoCoMo re-measurement with its reproduction commands.

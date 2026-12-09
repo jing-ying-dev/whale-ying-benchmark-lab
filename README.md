@@ -35,6 +35,15 @@
 | **Pre-Extraction** (4-table + fold) | **91%** | **48%** | **0.4906** | 0.6576 |
 | **Gap** (Pre − Zero) | +14pp | +15pp | +0.013 | −0.016 |
 
+> **Judge anchor (please read before comparing with other papers).** The LoCoMo judge
+> column above is **v2**, our own conservative judge. For comparability with published
+> systems we also report **judge v1**, whose prompt is reproduced verbatim from
+> DeferMem (arXiv 2605.22411) Appendix B.4.3 — `gpt-4o-mini` at temperature 0, n=1,986:
+> **0.8751** (zero-extraction) / **0.8711** (pre-extraction). The two rubrics differ by
+> ~20 pp on identical answers, which is larger than any architecture difference measured
+> here; both scripts and their exact settings are published in
+> [`docs/judge-config-locomo.md`](docs/judge-config-locomo.md). Quote the judge you used.
+
 **The reversal, restated.** On conversational memory (LoCoMo) pre-extraction yields no
 material advantage: token-F1 moves by +0.013 and judge v2 by −0.016. The two metrics
 disagree in sign, and both deltas lie within sampling noise. Its contribution is
