@@ -46,11 +46,16 @@
 > **Judge anchor (please read before comparing with other papers).** The LoCoMo judge
 > column above is **v2**, our own conservative judge. For comparability with published
 > systems we also report **judge v1**, whose prompt is reproduced verbatim from
-> DeferMem (arXiv 2605.22411) Appendix B.4.3 — `gpt-4o-mini` at temperature 0, n=1,986:
-> **0.8751** (raw retrieval) / **0.8711** (pre-extraction). The two rubrics differ by
-> ~20 pp on identical answers, which is larger than any architecture difference measured
-> here; both scripts and their exact settings are published in
-> [`docs/judge-config-locomo.md`](docs/judge-config-locomo.md). Quote the judge you used.
+> DeferMem (arXiv 2605.22411) Appendix B.4.3 — **judge model `gpt-4o-mini`, temperature 0**,
+> **answers `deepseek-chat`** (the table's configuration), n=1,986:
+> **0.8751** (raw retrieval) / **0.8711** (pre-extraction).
+> ⚠️ `gpt-4o-mini` appears in two different roles here: as the **judge** in every row of
+> this page, and as the **answer model** in the block below. Same judge, different answers —
+> that block scores **0.8998 / 0.8787**, and the 2 pp difference comes from the answers,
+> not from the judge. The two rubrics differ by ~20 pp on identical answers, which is larger
+> than any architecture difference measured here; both scripts and their exact settings are
+> published in [`docs/judge-config-locomo.md`](docs/judge-config-locomo.md). Quote both the
+> judge **and** the answer model, or the number means nothing.
 
 > **LoCoMo under its official answer model (`gpt-4o-mini`, n=1,986).** token-F1 **0.4433**
 > (raw retrieval) / **0.4424** (pre-extraction); judge v1 **0.8998** / **0.8787**; judge v2
@@ -58,13 +63,19 @@
 > at this n, but enough to rule out "pre-extraction helps on conversational memory". The full
 > matrix (both answer models × both arms × three metrics) is in the memory repository's README.
 
-**The reversal, restated.** On conversational memory (LoCoMo) pre-extraction yields no
-material advantage: token-F1 moves by +0.013 and judge v2 by −0.016. The two metrics
-disagree in sign, and both deltas lie within sampling noise. Its contribution is
-confined to factual retrieval, where it is large and consistent: +14pp on single-hop
-questions and +15pp on multi-hop chains. The additional cost is therefore justified
-where multi-hop chaining is required; elsewhere the raw-retrieval arm avoids the structured
-layer (fields, relations, folding) and its failure-handling cost.
+**The reversal, restated — two benchmarks, two answers, do not merge them.**
+
+- **On LoCoMo (conversational memory) pre-extraction yields no material advantage.** With
+  `deepseek-chat` answers, token-F1 moves by +0.013 and judge v2 by −0.016: the two metrics
+  disagree in sign and both deltas sit inside sampling noise. With LoCoMo's **official answer
+  model** (`gpt-4o-mini`) the raw-retrieval arm is ahead on all three metrics — token-F1
+  0.4433 vs 0.4424, judge v1 0.8998 vs 0.8787, judge v2 0.6360 vs 0.6098 (see §LoCoMo below).
+  So the honest statement for this benchmark is "no benefit, and under the official model
+  slightly negative".
+- **On the 262k fact benchmark the picture is different**: pre-extraction is worth **+14pp**
+  single-hop and **+15pp** multi-hop. That is where its cost is justified; elsewhere the
+  raw-retrieval arm avoids the structured layer (fields, relations, folding) and its
+  failure-handling cost.
 
 ---
 

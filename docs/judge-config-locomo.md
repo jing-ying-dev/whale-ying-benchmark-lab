@@ -23,6 +23,15 @@ still pass for a positive answer. Reporting only v2 would make our own architect
 worse than it is; reporting only v1 would hide that we know it is generous. So: **v1 is the
 anchor, v2 is our stricter reading, and every table says which one a cell uses.**
 
+**One trap worth naming: `gpt-4o-mini` plays two roles here.** It is the **judge** in every
+row of the tables on this page, and it is also LoCoMo's official **answer** model. So
+`0.8751 / 0.8711` is judge v1 *with `deepseek-chat` answers*, while `0.8998 / 0.8787` is the
+**same judge v1** *with `gpt-4o-mini` answers* (also 0.8922 / 0.8927 for the older v0.1.x
+calibration). These are not conflicting reports of one experiment: they are three
+answer-model settings measured with one instrument, and the ~2 pp spread between the first
+two is the answer model, not the judge. Any table that names only one of the two roles is
+unreadable — state **judge model** and **answer model** together.
+
 ## Numbers (n = 1,986)
 
 | Configuration | token-F1 | judge **v1** (anchor) | judge v2 (ours) |
