@@ -21,6 +21,9 @@ follows. It covers:
   the judge has to be named whenever a LoCoMo number is quoted.
 - **Both judges are published**, with their exact prompts and a one-command reproduction:
   [judge-config-locomo.md](judge-config-locomo.md).
+- **LoCoMo under its official answer model (`gpt-4o-mini`, n=1,986)**: token-F1 0.4433
+  (raw turns) / 0.4424 (pre-extraction); judge v1 0.8998 / 0.8787; judge v2 0.6360 / 0.6098.
+  The raw arm leads on all three by a margin inside sampling noise.
 - **§5–§7:** how the zero-extraction configuration is archived, the measured results and
   the failure mechanism behind them (superseded-version selection, not retrieval
   failure), and the LoCoMo re-measurement with its reproduction commands.

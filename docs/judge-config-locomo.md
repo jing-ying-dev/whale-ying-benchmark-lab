@@ -27,9 +27,11 @@ anchor, v2 is our stricter reading, and every table says which one a cell uses.*
 
 | Configuration | token-F1 | judge **v1** (anchor) | judge v2 (ours) |
 |---|---|---|---|
-| Zero-extraction, v0.2.0 | 0.4781 | **0.8751** | 0.6732 |
-| Pre-extraction, v0.2.0 | 0.4906 | **0.8711** | 0.6576 |
-| Zero-extraction, v0.1.x (previous calibration) | 0.4544 | **0.8922** | 0.6546 |
+| Raw turns, v0.2.0, `deepseek-chat` answers | 0.4781 | **0.8751** | 0.6732 |
+| Pre-extraction, v0.2.0, `deepseek-chat` answers | 0.4906 | **0.8711** | 0.6576 |
+| Raw turns, v0.2.0, **`gpt-4o-mini` answers** (LoCoMo's official model) | 0.4433 | **0.8998** | 0.6360 |
+| Pre-extraction, v0.2.0, **`gpt-4o-mini` answers** (LoCoMo's official model) | 0.4424 | **0.8787** | 0.6098 |
+| Raw turns, v0.1.x (previous calibration) | 0.4544 | **0.8922** | 0.6546 |
 | Pre-extraction, v0.1.x (previous calibration) | 0.4519 | **0.8927** | 0.6234 |
 
 Reading rules:

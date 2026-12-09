@@ -52,6 +52,12 @@
 > here; both scripts and their exact settings are published in
 > [`docs/judge-config-locomo.md`](docs/judge-config-locomo.md). Quote the judge you used.
 
+> **LoCoMo under its official answer model (`gpt-4o-mini`, n=1,986).** token-F1 **0.4433**
+> (raw retrieval) / **0.4424** (pre-extraction); judge v1 **0.8998** / **0.8787**; judge v2
+> **0.6360** / **0.6098**. The raw arm is ahead on all three metrics — inside sampling noise
+> at this n, but enough to rule out "pre-extraction helps on conversational memory". The full
+> matrix (both answer models × both arms × three metrics) is in the memory repository's README.
+
 **The reversal, restated.** On conversational memory (LoCoMo) pre-extraction yields no
 material advantage: token-F1 moves by +0.013 and judge v2 by −0.016. The two metrics
 disagree in sign, and both deltas lie within sampling noise. Its contribution is
