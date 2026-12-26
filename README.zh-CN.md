@@ -4,9 +4,9 @@
 
 **同一个小模型，看到不同的证据，答案会变多少？** 在同一批 100 道多跳题上，给定拆题步骤后，Qwen2.5-Coder-3B 检索原文答对 4 题，检索全量四表答对 12 题，使用旧折叠四表答对 47 题。三组之间的差别包含检索方式和证据呈现，反映整套流程在这批题上的表现。
 
-[Lab v0.1.0 归档](https://zenodo.org/records/24511241) · [下载当前源码](https://github.com/jing-ying-dev/whale-ying-benchmark-lab/archive/refs/heads/main.zip)
+[Lab v0.2.0 归档](https://zenodo.org/records/25657523) · [初版 v0.1.0 归档](https://zenodo.org/records/24511241) · [下载当前源码](https://github.com/jing-ying-dev/whale-ying-benchmark-lab/archive/refs/heads/main.zip)
 
-请解压当前源码，在含 `README.md` 的目录打开终端。历史归档保留初版内容，下面的工具随当前源码提供。
+请解压 v0.2.0 归档或当前源码，在含 `README.md` 的目录打开终端。v0.1.0 归档保留了最初的研究内容。
 
 ## 先用两条命令核对结果
 

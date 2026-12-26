@@ -8,9 +8,9 @@ original text, 12 with all structured records and 47 with the older current-valu
 view. All three runs used the same supplied steps. The comparison covers the
 whole retrieval workflow, including the evidence shown to the model.
 
-[Archived Lab v0.1.0](https://zenodo.org/records/24511241) · [Download current source](https://github.com/jing-ying-dev/whale-ying-benchmark-lab/archive/refs/heads/main.zip)
+[Lab v0.2.0 archive](https://zenodo.org/records/25657523) · [Initial v0.1.0 archive](https://zenodo.org/records/24511241) · [Download current source](https://github.com/jing-ying-dev/whale-ying-benchmark-lab/archive/refs/heads/main.zip)
 
-Unzip the current source and open a terminal in the directory containing `README.md`. The archived release preserves the initial study. The commands below use the tools in this checkout.
+Unzip the v0.2.0 archive or the current source and open a terminal in the directory containing `README.md`. The v0.1.0 archive preserves the initial study.
 
 ## Check the evidence in two commands
 
