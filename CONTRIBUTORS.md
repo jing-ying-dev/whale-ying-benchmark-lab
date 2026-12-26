@@ -21,6 +21,13 @@ Huang Jianying directs the project and decides which changes to accept.
 The dates cover this maintenance round. Earlier benchmark entries for GPT-4o-mini
 record its answers to evaluation questions.
 
+### Retrieval comparison on 2026-12-27 (UTC+8)
+
+ChatGPT and OpenAI Codex helped prepare the paired analysis, validation
+scripts and bilingual notes. The 3G answer sessions requested GPT-6.3
+Astra through Codex. The model under evaluation is identified separately
+in the [experiment notes](results/3g/README.md).
+
 > GitHub's contributor sidebar only counts commit authors whose email is linked to an account, so AI
 > collaborators do not appear there automatically. They are listed in this file instead.
 

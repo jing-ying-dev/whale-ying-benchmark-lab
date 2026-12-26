@@ -8,11 +8,18 @@ original text, 12 with all structured records and 47 with the older current-valu
 view. All three runs used the same supplied steps. The comparison covers the
 whole retrieval workflow, including the evidence shown to the model.
 
+**How did GPT-6.3 do?** In a [follow-up on the same 100 questions](results/3g/README.md),
+Codex GPT-6.3 scored 47 with retrieved passages and 51 with current-value
+records. Five gains and one loss gave a 95% paired interval of 0 to +9 points.
+The two scores of 47 came from different retrieval setups. The structured
+evidence took about 5× as many characters. In a separate comparison within
+four tables, GPT-6.3 scored 49 with both views. See the [400 final answers](results/3g/finals.csv).
+
 [Lab v0.2.0 archive](https://zenodo.org/records/25657523) · [Initial v0.1.0 archive](https://zenodo.org/records/24511241) · [Download current source](https://github.com/jing-ying-dev/whale-ying-benchmark-lab/archive/refs/heads/main.zip)
 
 Unzip the v0.2.0 archive or the current source and open a terminal in the directory containing `README.md`. The v0.1.0 archive preserves the initial study.
 
-## Check the evidence in two commands
+## Check the evidence offline
 
 Run these from the repository root with Python 3.10 or newer. No package
 installation, API key or model download is needed.
@@ -27,7 +34,15 @@ across nine runs. Look for **47, 47, 47** for the three archived 3B runs.
 The second recounts gains and losses from [per-question flags](results/paired-outcomes.csv).
 Only the archive column in that table has public predictions here.
 
-## Why 47 appears twice
+For the 3G follow-up, use source containing `results/3g/`. The following
+command rescores the new answers and compares them with the earlier flags.
+The v0.2.0 archive predates this addition.
+
+```sh
+python -X utf8 scripts/check_3g.py
+```
+
+## How the 3B archive compares with later runs
 
 | Evidence | 3B correct out of 100 | What can be checked |
 |---|---:|---|
