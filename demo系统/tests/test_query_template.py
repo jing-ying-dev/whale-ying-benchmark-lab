@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """离线单测：query 模板注入（不联网、不调 LLM）。
 
-跑法：py -3 demo\\tests\\test_query_template.py
+跑法：python -X utf8 demo系统/tests/test_query_template.py
 
 为什么要有这条测试：模板是 benchmark 的**硬前提**，而它「谁套」很容易搞错 ——
 框架（conversation_creator）已经套过一次，demo系统/tmp 入口没有。这两件事以前只写在文档里，

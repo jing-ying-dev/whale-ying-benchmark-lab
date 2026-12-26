@@ -6,12 +6,20 @@
 
 ## AI collaborators
 
-This project was built by a human and models working together. The models were not passive tools:
-they took part in design discussions and in drafting and reviewing code and documentation, and they
-served as baselines in the evaluation.
+Huang Jianying directs the project and decides which changes to accept.
 
-- **DeepSeek** (`deepseek-chat` / `deepseek-flash`) — collaborative implementation and documentation;
-  the primary baseline model in this project's evaluation.
+- **DeepSeek** (`deepseek-chat` / `deepseek-flash`) contributed to design discussions,
+  implementation and documentation. DeepSeek also served as the primary evaluation baseline.
+
+### Maintenance from 2026-12-24 to 2026-12-26 (UTC+8)
+
+- **ChatGPT (GPT)** helped design the retrieval comparisons and distinguish the original
+  runs, a later reconstruction and the controlled experiments.
+- **OpenAI Codex** helped check archived predictions, implement paired score comparisons
+  and test that the demo stops when an answer request fails.
+
+The dates cover this maintenance round. Earlier benchmark entries for GPT-4o-mini
+record its answers to evaluation questions.
 
 > GitHub's contributor sidebar only counts commit authors whose email is linked to an account, so AI
 > collaborators do not appear there automatically. They are listed in this file instead.

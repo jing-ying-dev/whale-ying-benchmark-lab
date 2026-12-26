@@ -1,10 +1,15 @@
 # Zero-Extraction vs. Pre-Extraction: An Empirical Ablation & Trade-off Study
 
+> **Historical study.** The 262k comparison uses assertion text produced by
+> an extractor. The newer H-R arm retrieves original text records. See the
+> [current score guide](results/README.md) for inputs and metrics. The five
+> archived prediction files do not cover LoCoMo or every score discussed here.
+
 ## Abstract & Executive Summary
 
 In agent memory and retrieval architectures, the prevailing paradigm assumes that heavyweight upfront extraction (parsing documents into structured triples/tables and folding temporal states) is always necessary.
 
-This study presents a controlled ablation comparing a **Zero-Extraction architecture (On-Demand Raw Retrieval)** against our **Pre-Extraction architecture (Structured Memory with Temporal Folding)** across 262k-token fact consolidation and 1,986-dialogue conversational memory.
+This study presents a controlled ablation comparing a **Zero-Extraction architecture (On-Demand Raw Retrieval)** against our **Pre-Extraction architecture (Structured Memory with Temporal Folding)** across 262k-token fact consolidation and 1,986 questions on conversational memory.
 
 > **Terminology (correction, 2026-12-10).** The arm labelled "Zero-Extraction" does **not** skip the extractor on the 262k task. Its rows are the extractor's **verbatim assertion sentences**; what is dropped is the structured layer (key fields, relations, `invalidated_at`) and the folding. Only the LoCoMo arm reads raw dialogue turns, with no extraction step at all. A chunk-level, extraction-free run on 262k was **not** performed. Read the label as "**no structured extraction**", not "no extraction". The same correction applies to the "Zero-Extraction" rows in the tables below.
 

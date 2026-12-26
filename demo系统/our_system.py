@@ -1,15 +1,10 @@
 # -*- coding: utf-8 -*-
-"""
-our_system —— 我们的记忆系统（抽取器）接入 MemoryAgentBench 的薄适配。
+"""Benchmark adapter and retrieval helpers shared with the multi-hop demo.
 
-1. memorize：把 benchmark 喂来的 chunk **攒起来**，第一次 query 时**并发**交给抽取器 extract()
-   （chunk 独立、可并行；改前是逐段串行）。
-2. query：折叠去重（_fold_latest：只去逐字重复、不按版本删行），BM25+向量+RRF 混合检索，再 **LLM 重排**（RankGPT 式
-   listwise，照 sunnweiwei/RankGPT 的 permutation_pipeline），拼进 prompt 交给 gpt-4o-mini 作答。
-3. 不夹带：不做翻译 / 兜底 / 重排之外的重排。
-
-⑤ memory_construction_time 语义：从「检索耗时」改成「累计抽取耗时」。
-"""
+P2 groups rows by table and rendered body, then marks surviving conflicts.
+The demo uses BM25. The adapter also offers dense retrieval and a listwise
+reranker following RankGPT's permutation approach (sunnweiwei/RankGPT).
+memory_construction_time records cumulative extraction time."""
 
 import json
 import os
@@ -67,11 +62,7 @@ def _item_key(row, table):
 
 
 def _row_sig(row):
-    """内容指纹：**同内容才算重复**（判真/判新不在这里做，放在检索与作答侧）。
-
-    ⚠️ 取法与插件 `whale_memory.model.text_of()` **必须一致** —— 两个入口对「什么算同一行」
-    的定义一旦分叉，同一份库就会给不同答案（`tmp\test_fold_p2.py` 用同一份 fixture 交叉验）。
-    """
+    """P2 groups by table and rendered body. Quotations and keys can differ."""
     t = row.get("table")
     if t == "facts":
         body = str(row.get("等式") or "")
@@ -101,14 +92,10 @@ def _mentions(blob, obj):
 
 
 def _fold_latest(rows):
-    """折叠 = **只去逐字重复**，不按版本/时间删行（P2，2026-12-06 维护者拍）。
+    """Apply deletion markers to cards, then keep one row per P2 signature.
 
-    为什么不再「留最新」：旧策略在这个事实冲突语料上系统性删掉真值 ——
-    折叠后金标在库 90/100，不折叠 100/100，而覆盖@10 两者都是 15
-    ⇒ 删行零收益、白丢 10% 金标（流水 1205-25 / 1206-4 / 1206-5）。
-    做法与 VersionRAG（arXiv 2510.08109）/ bitemporal 一致：**版本留在库里**，
-    判真、判新放到检索与作答侧。
-    逐字重复只留 `_version` 最新的那份；同键多值不删，只标 `conflict=True`。
+    A higher version wins a signature tie. Different signatures can survive
+    for the same key, including invalidated rows. Mark conflicts for the reader.
     """
     deleted_objs = set()
     for r in rows:
@@ -342,8 +329,6 @@ def initialize_our_agent(agent, agent_config=None):
     agent._pending_chunks = []   # 并行抽取：先攒后抽
     agent._extract_time = 0.0    # ⑤ 累计抽取耗时（memorize 阶段）
     agent._n_chunks = 0
-    agent._bm25 = None
-    agent._bm25_texts = None
     agent._emb_model = None
     agent._emb_failed = False    # 向量模型加载失败就永久退回 BM25-only
     agent._retr_cache = None     # 检索缓存：BM25 索引 + 整库向量只建一次（治每题全库重编码 ~60s）
@@ -401,15 +386,13 @@ def _subject_body(row):
         return (str(row.get("action") or ""), "%s | %s" % (row.get("action", ""), row.get("result", "")))
     return (str(row.get("名称") or row.get("完整原文写法") or ""), "")
 
-def _build_retrieval_cache(agent, rows):
-    """把检索要用的「BM25 索引 + 整库向量」一次建好缓存；之后每题只算 query 侧。
-    之前每题全库重编码（16k 条 ~60s），是 262k 复测 1h 的主因（照 FAISS「索引一次、查询多次」）。"""
+def _build_retrieval_cache(agent, rows, *, fields=None):
+    """Build both indexes from the same ordered snapshot of searchable text."""
     from rank_bm25 import BM25Okapi
-    subj_strs, body_strs = [], []
-    for r in rows:
-        s, b = _subject_body(r)
-        subj_strs.append(s)
-        body_strs.append(b)
+    if fields is None:
+        fields = tuple(_subject_body(r) for r in rows)
+    subj_strs = [subject for subject, _ in fields]
+    body_strs = [body for _, body in fields]
     subj_tok = [_tokenize(s) for s in subj_strs]
     body_tok = [_tokenize(b) for b in body_strs]
     subjects = [st or bt for st, bt in zip(subj_tok, body_tok)]
@@ -429,7 +412,7 @@ def _build_retrieval_cache(agent, rows):
             print("[our_system] vector model failed, fallback to BM25-only: %s" % e,
                   file=sys.stderr)
             agent._emb_failed = True
-    agent._retr_cache = {"n": len(rows), "bm25_s": bm25_s, "bm25_b": bm25_b, "ce": ce}
+    agent._retr_cache = {"n": len(rows), "fields": fields, "bm25_s": bm25_s, "bm25_b": bm25_b, "ce": ce}
     return agent._retr_cache
 
 
@@ -437,8 +420,11 @@ def _hybrid_retrieve(agent, message, rows):
     """多字段 BM25（subject 3:1 body 各自建 IDF）+ 向量 + RRF 混合检索。
     BM25 索引与整库向量只建一次（缓存复用），每题只算 query 编码 + 点积。"""
     cache = agent._retr_cache
-    if cache is None or cache.get("n") != len(rows):
-        cache = _build_retrieval_cache(agent, rows)
+    # Row positions determine which record receives each score. The same list
+    # can change in place, and a fresh list may contain identical indexed text.
+    fields = tuple(_subject_body(r) for r in rows)
+    if cache is None or cache.get("fields") != fields:
+        cache = _build_retrieval_cache(agent, rows, fields=fields)
     n = cache["n"]
     bm25_s, bm25_b, ce = cache["bm25_s"], cache["bm25_b"], cache["ce"]
     q = _tokenize(message)
@@ -547,73 +533,6 @@ def _llm_rerank(agent, query, rows):
         return list(rows)
 
 
-# ---------------------------------------------------------------- ⚠️ 已下线（未接线）：旧的「抽候选 → 按 serial 取最新」
-# 1124 已回退成「一步作答」（候选抽取把 produced/developed 谓词搞混，见流水 1117-22）。
-# 保留这两段只为对照实验；**当前调用链不经过它们**（别误以为作答还在按 serial 选版本）。
-# 注意：按 serial 取最新 = 取「插入更晚」的那条，在本语料里恰好是干扰项 —— 这也是 P2 的心结所在。
-
-CANDIDATE_PROMPT = """You are given retrieved items from a knowledge pool. Each item has a FRESHNESS marker (the prefix integer) — higher marker = newer version.
-
-Your job: identify EVERY item that DIRECTLY answers the question, and extract the answer entity from each.
-
-Do NOT compare freshness markers. Do NOT pick a "best" one. Include ALL items that match.
-
-Rules:
-1. An item directly answers the question only if BOTH its subject AND its predicate exactly match what the question asks about. The predicate noun used in the question (e.g., "spouse", "sport", "profession", "religion") must be the same noun used in the item. Related-but-different predicates do NOT match.
-2. The subject named in the question must appear verbatim in the matching item. A different entity with a similar name does NOT match.
-3. If a subject has multiple conflicting values (e.g., the same person with two different values at different freshness markers), INCLUDE BOTH as separate candidates. Do not pick.
-4. If no item answers the question, return an empty list.
-5. Copy the item's text verbatim into `fact_text`.
-
-Question: {question}
-
-Items:
-{pool}
-
-Return ONLY valid JSON: {"candidates": [{"serial": <int>, "fact_text": "<verbatim>", "answer_entity": "<extracted>"}, ...]}"""
-
-
-def _format_pool(rows):
-    """把 top-K 行格式化成「序号. 等式」的知识池（序号 = _version 即插入序 ≈ 基准 serial）。"""
-    lines = []
-    for r in rows:
-        serial = r.get("_version") if isinstance(r.get("_version"), int) else 0
-        text = str(r.get("等式") or r.get("左值指标名") or "").strip()
-        lines.append("%d. %s" % (serial, text))
-    return "\n".join(lines)
-
-
-def _extract_candidates(agent, query, rows):
-    """LLM 抽候选：只找语义匹配项、不选赢家（照 CAR CANDIDATE_PROMPT）。返回 (candidates, in_tok, out_tok)。"""
-    pool = _format_pool(rows)
-    try:
-        resp = agent._create_oai_client().chat.completions.create(
-            model=agent.model,
-            response_format={"type": "json_object"},
-            temperature=0.0,
-            messages=[{"role": "user",
-                       "content": CANDIDATE_PROMPT.replace("{question}", query).replace("{pool}", pool)}],
-        )
-        raw = resp.choices[0].message.content or "{}"
-        candidates = json.loads(raw).get("candidates", [])
-        in_tok = resp.usage.prompt_tokens
-        out_tok = resp.usage.completion_tokens
-    except Exception:  # noqa: BLE001 —— 解析/调用失败返空，交给兜底
-        return [], 0, 0
-    out = [c for c in candidates if isinstance(c, dict) and c.get("answer_entity")]
-    return out, in_tok, out_tok
-
-
-def _freshness_pick(candidates):
-    """确定性执行「取最新」：serial 最大者胜（照 CAR max(candidates, key=serial)）。"""
-    if not candidates:
-        return ""
-    chosen = max(candidates, key=lambda c: c.get("serial") if isinstance(c.get("serial"), int) else 0)
-    return str(chosen.get("answer_entity") or "").strip()
-
-
-
-
 def _mech_answer(row):
     """机械作答：从事实的「等式」里确定性抠出答案对象（copula 优先 + last-preposition 规则），不调 LLM。"""
     eq = str(row.get("等式") or "").strip().rstrip(".").strip()
@@ -664,7 +583,9 @@ def _direct_answer(agent, message, final_rows, chain=None):
             {"role": "system", "content": system_message},
             {"role": "user", "content": ask}
         ]
-    # 机场掉线（SSL EOF）会抛 APIConnectionError：答不出返空（该题计错），别让整轮崩掉
+    # The interactive demo needs to distinguish failed calls from wrong answers.
+    # Existing benchmark callers keep their empty-answer fallback.
+    strict = getattr(agent, "raise_on_answer_error", False) is True
     for attempt in range(3):
         try:
             kwargs = dict(
@@ -680,10 +601,13 @@ def _direct_answer(agent, message, final_rows, chain=None):
                     response.usage.prompt_tokens, response.usage.completion_tokens)
         except Exception as e:  # noqa: BLE001
             if attempt < 2:
-                print("[our_system] answer retry %d/3 after %s: %s"
-                      % (attempt + 1, type(e).__name__, str(e)[:120]), file=sys.stderr)
+                detail = "" if strict else ": " + str(e)[:120]
+                print("[our_system] answer retry %d/3 after %s%s"
+                      % (attempt + 1, type(e).__name__, detail), file=sys.stderr)
                 time.sleep(10)
                 continue
+            if strict:
+                raise
             print("[our_system] answer gave up after 3 attempts: %s"
                   % type(e).__name__, file=sys.stderr)
             return ("", 0, 0)
