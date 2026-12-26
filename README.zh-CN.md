@@ -1,0 +1,55 @@
+# WhaleYing Benchmark Lab
+
+[English](README.md) · [结果与评分规则](results/README.md) · [运行演示](demo系统/README.md) · [实验记录](docs/INDEX.md)
+
+**同一个小模型，看到不同的证据，答案会变多少？** 在同一批 100 道多跳题上，给定拆题步骤后，Qwen2.5-Coder-3B 检索原文答对 4 题，检索全量四表答对 12 题，使用旧折叠四表答对 47 题。三组之间的差别包含检索方式和证据呈现，反映整套流程在这批题上的表现。
+
+[Lab v0.1.0 归档](https://zenodo.org/records/24511241) · [下载当前源码](https://github.com/jing-ying-dev/whale-ying-benchmark-lab/archive/refs/heads/main.zip)
+
+请解压当前源码，在含 `README.md` 的目录打开终端。历史归档保留初版内容，下面的工具随当前源码提供。
+
+## 先用两条命令核对结果
+
+在仓库根目录用 Python 3.10 或更高版本运行。无需安装依赖、下载模型或配置密钥。
+
+```sh
+python -X utf8 scripts/replay_results.py
+python -X utf8 scripts/compare_runs.py
+```
+
+第一条对同一批 100 题的 9 轮、共 900 条保存的回答重新评分。3B 三轮应显示 **47、47、47**。第二条按[逐题对错表](results/paired-outcomes.csv)复算新增与损失。表中只有历史首轮这一列附有公开答卷，其余七列可核算对错数量，无法仅凭表格检查原始回答。
+
+## 为什么有两个 47
+
+| 证据来源 | 3B 答对题数，满分 100 | 能核对的内容 |
+|---|---:|---|
+| 历史 BM25 答卷 | 47、47、47 | 逐题比对保存的终答和金标 |
+| 按早期演示流程重构，3D | 原文 4、全量四表 12、旧折叠四表 47 | 逐题核算新增与损失 |
+| 短提示受控对照，3C | 全量四表 6、旧折叠四表 39 | 新增 37 题，损失 4 题 |
+
+重构与历史首轮总分相同。重构中 q6 由对变错，q60 由错变对，q36 换了另一个错答。旧评测脚本尚未找回。短提示对照使用的索引正文和证据展示也有变化，**39 与 47 的差值无法单独归给某一项改动**。
+
+全部数字采用 Lab 的归一化精确匹配，任务来自 MemoryAgentBench 的 262k 多跳冲突消解。详见[分组、GPT-4o-mini 对照及限制](results/README.md)。题目已经见过，步骤由实验提供，尚未测量模型会不会主动发起检索。
+
+## 看一道题的检索过程
+
+```sh
+python -X utf8 demo系统/demo.py --help
+```
+
+[交互演示](demo系统/README.md)使用当前的 P2 视图，证据窗口可以同时出现冲突值。指南介绍本地 Ollama、可选付费服务、实时拆题和模板配置。运行推理前请先确认所用服务和费用。
+
+## 测试与相关仓库
+
+评分测试只依赖标准库。运行演示测试前，请在独立环境中安装[演示依赖](demo系统/README.md)。
+
+```sh
+python -X utf8 -m unittest discover -s scripts -v
+python -X utf8 -m unittest discover -s demo系统/tests -v
+```
+
+[WhaleYing Memory](https://github.com/jing-ying-dev/whale-ying-memory) 包含四表抽取器和检索插件。该仓库历史答卷采用的子串匹配与这里的评分规则不同。[早期消融报告](ablation-final-en.md)和[旧版首页](https://github.com/jing-ying-dev/whale-ying-benchmark-lab/blob/4fa3d6dc6f5efc23582ca0864d73603745825a2b/README.md)保留了当时的实验背景。
+
+DeepSeek 参与了代码实现和文档编写。2026 年 12 月 24 日至 26 日，ChatGPT 与 Codex 协助完成对照实验设计、评分工具和演示测试。
+
+[变更说明](CHANGELOG.md) · [贡献者](CONTRIBUTORS.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [Apache-2.0](LICENSE)

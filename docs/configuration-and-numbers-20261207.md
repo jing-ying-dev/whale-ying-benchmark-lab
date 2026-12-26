@@ -1,5 +1,7 @@
 # Configuration and Numbers (2026-12-07, updated 2026-12-08)
 
+> **Historical record.** The [current score guide](../results/README.md) identifies the available predictions and reconstruction limits. The P2 demo uses different settings.
+
 **English alias.** The canonical document is maintained in Chinese and prevails in case
 of any discrepancy: [`评测配置与数字-20261207.md`](评测配置与数字-20261207.md).
 

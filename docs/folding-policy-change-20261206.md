@@ -1,18 +1,20 @@
-# Folding Policy Change: Verbatim Deduplication (2026-12-06)
+# P2 folding and signature deduplication
 
-**English alias.** The canonical document is maintained in Chinese and prevails in case
-of any discrepancy: [`折叠策略变更-20261206.md`](折叠策略变更-20261206.md).
+[Original decision and rollback notes in Chinese](折叠策略变更-20261206.md) · [Current demo](../demo/README.md)
 
-This page is the single authoritative description of the folding-semantics change
-adopted on 2026-12-06 (policy "P2"). Historical documents were not rewritten; they carry a
-pointer to this page instead.
+P2 changed how the demo treats historical values. It no longer drops a row
+solely because its `invalidated_at` field is set. Several values for a key
+can survive, in which case conflicts can be marked.
 
-| | Previous policy | P2 (from 2026-12-06) |
-|---|---|---|
-| Multiple values for the same key (`facts`/`metrics`) | keep the latest by `valid_from`/`time_norm`; keep all if undecidable | **keep all rows**, mark `conflict = true` |
-| Row whose `invalidated_at` is set | **discarded** | **never discarded**; the field is retained as history |
-| Verbatim duplicate rows | kept | only the latest `_version` is kept |
-| `deleted` table | cards not excluded (plugin-side omission) | both sides exclude them consistently |
+The [demo adapter](../demo系统/our_system.py) removes explicit deletion markers
+and matching cards, then keeps one highest-version row per table and rendered
+body signature. Two facts with the same `等式` can have different subjects or
+source quotations. The earlier phrase “verbatim duplicates” was too broad.
 
-The document records why the change was made, which counts moved (18,121 → 18,110 rows
-under the current corpus), and how to roll it back.
+On the packaged multi-hop store the count goes from 18,121 to 18,110. The
+11 pairs that share a signature are not interchangeable evidence. Only two
+pairs share the same source quotation. Neither of those also shares a subject.
+Keep the full input available for inspection.
+
+This demo policy differs from the older current-value view used in the
+[paired comparison](../results/README.md).
