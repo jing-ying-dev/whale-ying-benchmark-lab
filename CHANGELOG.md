@@ -1,6 +1,6 @@
-# Changes under review
+# Changelog
 
-## Unreleased
+## 0.2.0
 
 - The interactive demo stops with exit code 1 if an answer request fails after
   retries or returns blank text. It omits the batch score for an incomplete run.
@@ -25,4 +25,4 @@
   attribution. The [previous project overview](https://github.com/jing-ying-dev/whale-ying-benchmark-lab/blob/4fa3d6dc6f5efc23582ca0864d73603745825a2b/README.md) and
   [previous demo guide](https://github.com/jing-ying-dev/whale-ying-benchmark-lab/blob/4fa3d6dc6f5efc23582ca0864d73603745825a2b/demo系统/README.md) document the earlier interfaces.
 
-No new model runs or package release are implied by this update.
+The comparison tools use archived results. Rescoring does not call a model.
