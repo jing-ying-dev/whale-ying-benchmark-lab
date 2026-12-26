@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "Please cite the version you used. For a modified checkout, also record its commit."
+type: software
+title: "WhaleYing Benchmark Lab"
+authors:
+  - family-names: Huang
+    given-names: Jianying
+    orcid: "https://orcid.org/0009-0006-3315-7073"
+version: "0.2.0"
+repository-code: "https://github.com/jing-ying-dev/whale-ying-benchmark-lab"
+license: Apache-2.0
+abstract: "Offline scoring of archived multi-hop predictions and paired comparisons of evidence retrieval workflows. Includes an optional step-by-step model demo."
+keywords:
+  - retrieval evaluation
+  - multi-hop question answering
+  - benchmark reproducibility
