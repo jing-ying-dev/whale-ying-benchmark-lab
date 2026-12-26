@@ -2,10 +2,16 @@
 
 [Lab overview](../README.md) · [中文入口](../README.zh-CN.md) · [Demo](../demo/README.md)
 
+**[3G follow-up](3g/README.md) · [中文](3g/README.zh-CN.md)** — New Codex GPT-6.3
+final answers for the N/O and H-R/H-O comparisons. Run
+`python -X utf8 scripts/check_3g.py` from a checkout containing `results/3g/`.
+The [new predictions](3g/finals.csv) are separate from the historical runs
+and the eight-column outcome table below.
+
 All tables below concern the **same 100 question IDs** in MemoryAgentBench
 Conflict Resolution, `factconsolidation_mh_262k`. One question contributes one
 final answer. All differences below are paired by question. Use Python 3.10+
-from the repository root. Both checks run offline with the standard library.
+from the repository root. All checks run offline with the standard library.
 
 ## 1. Rescore saved answers
 
