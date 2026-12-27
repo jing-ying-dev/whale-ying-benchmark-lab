@@ -2,6 +2,11 @@
 
 [Lab overview](../README.md) · [中文入口](../README.zh-CN.md) · [Demo](../demo/README.md)
 
+**[3H input cap](3h/README.md) · [中文](3h/README.zh-CN.md)** — Two new local
+3B runs with a 768-token input limit per step. Check [the final answers](3h/finals.csv)
+and [recorded step sizes](3h/inputs.csv) with `python -X utf8 scripts/check_3h.py`.
+The two O runs in 3D and 3H each scored 47 and shared 44 correct questions.
+
 **[3G follow-up](3g/README.md) · [中文](3g/README.zh-CN.md)** — New Codex GPT-6.3
 final answers for the N/O and H-R/H-O comparisons. Run
 `python -X utf8 scripts/check_3g.py` from a checkout containing `results/3g/`.
