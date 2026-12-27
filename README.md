@@ -8,6 +8,11 @@ original text, 12 with all structured records and 47 with the older current-valu
 view. All three runs used the same supplied steps. The comparison covers the
 whole retrieval workflow, including the evidence shown to the model.
 
+**What if both runs have the same input limit?** In a [new 3B run](results/3h/README.md)
+with at most 768 input tokens per step, retrieved text again scored 4/100
+and current-value records scored 47/100. The latter used 1.88% more input
+overall. Only 29 of 100 question totals were within 5% of each other.
+
 **How did GPT-6.3 do?** In a [follow-up on the same 100 questions](results/3g/README.md),
 Codex GPT-6.3 scored 47 with retrieved passages and 51 with current-value
 records. Five gains and one loss gave a 95% paired interval of 0 to +9 points.
@@ -42,12 +47,20 @@ The v0.2.0 archive predates this addition.
 python -X utf8 scripts/check_3g.py
 ```
 
+For the 3H comparison, use source containing `results/3h/`. This command
+rescores 200 final answers and checks the recorded sizes of 508 prompts.
+
+```sh
+python -X utf8 scripts/check_3h.py
+```
+
 ## How the 3B archive compares with later runs
 
 | Evidence | 3B correct out of 100 | What can be checked |
 |---|---:|---|
 | Historical BM25 archive | 47, 47, 47 | Rescore final answers against gold labels |
 | Earlier demo reconstructed with supplied steps (3D) | 4 raw, 12 full, 47 current | Count gains and losses per question |
+| Per-step input cap (3H) | 4 raw, 47 current | Rescore predictions and compare actual usage |
 | Short-prompt comparison (3C) | 6 full, 39 current | Count the 37 gains and 4 losses |
 
 The reconstruction matched the first archive's total. It lost q6, gained q60
