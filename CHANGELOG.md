@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The demo now matches deletion markers against individual card content
+  fields. Names, table labels and metadata no longer hide unrelated cards.
+  See [Memory #3](https://github.com/jing-ying-dev/whale-ying-memory/issues/3).
+  The bundled evaluation store has no deletion markers.
+
 ## 0.2.0
 
 - The interactive demo stops with exit code 1 if an answer request fails after

@@ -36,6 +36,42 @@ class MentionsTests(unittest.TestCase):
 
 
 class FoldDeletedTests(unittest.TestCase):
+    def check_cards(self, cards, word, expected):
+        rows = cards + [{"table": "deleted", "object": word}]
+        with self.subTest(word=word, cards=cards):
+            self.assertEqual(OS._fold_latest(rows), expected)
+
+    def test_issue_3_and_word_boundaries(self):
+        card = {"table": "cards", "action": "pack", "result": "books"}
+        for word in ("pens", "action", "result", "table", "cards", "book", "a", "pack books"):
+            self.check_cards([card], word, [card])
+        for word in ("books", "PACK"):
+            self.check_cards([card], word, [])
+
+    def test_metadata_is_not_card_content(self):
+        card = {
+            "table": "cards", "action": "pack", "result": None,
+            "source_chunk_id": "library", "event_id": "box", "op_type": "edit",
+            "time_norm": "tomorrow", "quote": {"原文": "books", "source": "desk"},
+            "other": {"hidden": "note"}, "target": {"key": "object"},
+        }
+        for word in ("library", "box", "edit", "tomorrow", "quote", "原文", "source",
+                     "desk", "hidden", "note", "object", "null"):
+            self.check_cards([card], word, [card])
+
+    def test_real_mentions_in_each_field(self):
+        for key in ("agent", "action", "target", "result", "time_raw", "quote", "verbatim", "text"):
+            self.check_cards([{"table": "cards", key: "a Table lamp"}], "table", [])
+        for key in ("原文", "归一化"):
+            card = {"table": "cards", "quote": {key: "搬到北楼"}}
+            self.check_cards([card], "北楼", [])
+            self.check_cards([card], "楼", [card])
+
+    def test_filter_before_picking_a_version(self):
+        first = {"table": "cards", "action": "pack", "result": "books", "agent": "Ada"}
+        second = dict(first, agent="Ben", _version=1)
+        self.check_cards([first, second], "ben", [first])
+
     def test_short_object_does_not_wipe_cards(self):
         """`object="a"` 以前会命中几乎所有 card；现在只删真正含单词 a 的。"""
         rows = [

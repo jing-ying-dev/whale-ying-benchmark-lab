@@ -91,6 +91,22 @@ def _mentions(blob, obj):
     return len(obj) >= 2 and obj in blob
 
 
+def _card_values(card):
+    """Match one content string at a time, excluding keys, IDs and other metadata."""
+    for field in ("agent", "action", "target", "result", "time_raw", "verbatim", "text"):
+        value = card.get(field)
+        if isinstance(value, str) and value:
+            yield value.lower()
+    quote = card.get("quote")
+    if isinstance(quote, str):
+        yield quote.lower()
+    elif isinstance(quote, dict):
+        for field in ("原文", "归一化"):
+            value = quote.get(field)
+            if isinstance(value, str) and value:
+                yield value.lower()
+
+
 def _fold_latest(rows):
     """Apply deletion markers to cards, then keep one row per P2 signature.
 
@@ -110,8 +126,7 @@ def _fold_latest(rows):
         if t == "deleted":
             continue
         if t == "cards" and deleted_objs:
-            txt = json.dumps(r, ensure_ascii=False, default=str).lower()
-            if any(_mentions(txt, obj) for obj in deleted_objs):
+            if any(_mentions(value, obj) for value in _card_values(r) for obj in deleted_objs):
                 continue
         sig = _row_sig(r)
         old = picked.get(sig)
