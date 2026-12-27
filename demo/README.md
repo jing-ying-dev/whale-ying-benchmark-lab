@@ -34,6 +34,8 @@ The first command selects question 0. The second is equivalent to running withou
 
 The demo reads the prebuilt store once. P2 groups rows by table and content signature, handles deletions and flags conflicts. It keeps distinct versions even when marked invalid. The bundled store goes from 18,121 to 18,110 rows. Equal signatures can have different source quotes.
 
+A `deleted` marker matches individual card fields (`agent`, `action`, `target`, `result`, `time_raw`, `text`, `verbatim`, a plain `quote` or its `原文` and `归一化` strings). A `table` marker can match a table in a quote. Field names, table labels and IDs are ignored. The source store stays intact.
+
 For each saved route, BM25 retrieves up to ten records per hop. The runner prints up to three, then the answer used in the next query. The final score uses Lab normalized exact match. Both strings are lowercased, stripped of characters outside `a-z`, `0-9` and ASCII spaces, then trimmed. Internal spaces remain significant.
 
 ## Interpreting an interrupted run
